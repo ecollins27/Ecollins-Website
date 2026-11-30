@@ -124,6 +124,7 @@ element.addEventListener("keydown", function(event){
     }
 });
 element.focus();
-var text = content.value;
+const file = utils.get(content_path);
+var text = file['content'];
 var [delay, char_per_tick] = utils.calculateDelays(text.length);
-setTimeout(fillContent, 100, element, text, null, null, delay, char_per_tick, 0, content.pretty_render);
+setTimeout(fillContent, 100, element, text, null, null, delay, char_per_tick, 0, file['pretty_render']);

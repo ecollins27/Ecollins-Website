@@ -70,15 +70,29 @@ executable_extensions = [".bin", ".sh"]
 def getManifest(dir_path):
     manifest = {}
     manifest['name'] = dir_path.split('/')[-1]
+    if dir_path == 'static/home':
+        manifest['name'] = ''
     manifest['is_dir'] = os.path.isdir(f"{BASE_DIR}/{dir_path}")
-    permissions = stat.S_IRWXO & (os.lstat(f"{BASE_DIR}/{dir_path}").st_mode)
+    permissions = 7 & os.lstat(f"{BASE_DIR}/{dir_path}").st_mode
     manifest['read'] = permissions >= 4
     manifest['write'] = (permissions % 4) >= 2
     manifest['execute'] = (permissions % 2) >= 1
     if manifest['is_dir']:
         content = {}
         for file in os.listdir(f"{BASE_DIR}/{dir_path}"):
+            if file.endswith(".raw"):
+                os.remove(f"{BASE_DIR}/{dir_path}/{file}")
+                continue
             content[file] = getManifest(f"{dir_path}/{file}")
+            if not content[file]['is_dir'] and not content[file]['execute'] and content[file]['type'] == 'text' and any([file.endswith(extension) for extension in pretty_extensions]) and not file.endswith(".raw"):
+                raw_name = f"{file}.raw"
+                content[raw_name] = content[file].copy()
+                content[raw_name]['name'] = raw_name
+                content[raw_name]['pretty_render'] = False
+                content[raw_name]['write'] = True
+                with open(f"{BASE_DIR}/{dir_path}/{raw_name}", "w") as f:
+                    f.write(content[raw_name]['content'])
+                os.chmod(f"{BASE_DIR}/{dir_path}/{raw_name}", 666)
     else:
         type = filetype.guess(f"{BASE_DIR}/{dir_path}")
         if type is None:
@@ -88,6 +102,7 @@ def getManifest(dir_path):
         if manifest['type'] == 'text':
             with open(f"{BASE_DIR}/{dir_path}", 'r') as f:
                 content = f.read()
+            manifest['pretty_render'] = any([dir_path.endswith(extension) for extension in pretty_extensions])
         else:
             content = ''
     manifest['content'] = content
@@ -99,7 +114,7 @@ def get_from_manifest(path):
     m = manifest
     for p in path.split('/'):
         if p:
-            m = manifest['content'][p]
+            m = m['content'][p]
     return m
 
 
@@ -193,17 +208,21 @@ def render_text_file(path, display_type, exit_code=200):
     path = '/' + path
     directory_path = '/'.join(path.split('/')[:-1])
     page = path.split("/")[-1]
-    lookup = get_from_manifest(path)['content']
+    print(display_type)
     if display_type == 'cat':
-        lines = [TerminalLine(input=f"cat {page}", output=lookup.value, num=0, path=directory_path, pretty_render=lookup.pretty_render)]
+        lines = [{'input': f"cat {page}", 'output_path': path, 'num': 0, 'path': directory_path,'pretty_render': True}]
         return render_template('terminal.html', visits=get_visits(), path=directory_path,lines=lines), exit_code
     elif display_type == 'nano':
-        return render_template('nano.html', visits=get_visits(), file=path, content=lookup), exit_code
+        return render_template('nano.html', visits=get_visits(), file=path), exit_code
+    elif display_type == 'nano-edit':
+        return render_template('nano-edit.html', visits=get_visits(), file=path), exit_code
     elif display_type == 'man':
-        lines = [TerminalLine(input=f"man {'.'.join(page.split('.')[:-1])}", output=lookup.value, num=0, path=directory_path,pretty_render=lookup.pretty_render)]
+        lines = [{'input':f"man {'.'.join(page.split('.')[:-1])}", 'output_path': path, 'num':0, 'path': directory_path, 'pretty_render': True}]
         return render_template('terminal.html', visits=get_visits(), path=directory_path,lines=lines), exit_code
     elif display_type == 'tilde':
-        return render_template('tilde.html', visits=get_visits(), file=path, content=lookup), exit_code
+        return render_template('tilde.html', visits=get_visits(), file=path), exit_code
+    elif display_type == 'tilde-edit':
+        return render_template('tilde-edit.html', visits=get_visits(), file=path), exit_code
     else:
         display_type = random.sample(text_display_types, 1)[0]
         return render_text_file('.misc/404.txt',display_type, exit_code=404)
@@ -228,12 +247,9 @@ def render_executable(path):
 
 @app.route('/<path:path>', methods=['GET'])
 def get_page(path):
-    if not os.path.exists(BASE_DIR + f"/static/home/{path}"):
-        display_type = random.sample(text_display_types, 1)[0]
-        return render_text_file('.misc/404.txt', display_type, exit_code=404)
-    if any([path.endswith(extension) for extension in text_extensions]):
+    if "display_type" in request.args:
         return render_text_file(path, request.args.get('display_type', default='cat'))
-    elif any([path.endswith(extension) for extension in executable_extensions]) or os.path.isfile(BASE_DIR + f'/static/home/{path}'):
+    elif "execution_type" in request.args:
         return render_executable(path)
     else:
         return render_directory(path)
@@ -241,17 +257,20 @@ def get_page(path):
 
 @app.route('/', methods=['GET'])
 def get_home():
-    output = parseFile(f"static/home/home.txt")
-    lines = [TerminalLine(input="neofetch", output=output, num=0, path='/')]
+    lines = [{'input':"neofetch", 'output_path': f"/home.txt", 'num':0, 'path': "/", 'pretty_render': True}]
     increment_counter()
     return render_template('terminal.html', visits=get_visits(), path='/', lines=lines), 200
 
 # Favicon generated with https://text-to-svg.com/ and https://boxy-svg.com/
 if __name__ == '__main__':
+    try:
+        os.remove('visits.lock')
+    except Exception as e:
+        pass
     app.run(host='0.0.0.0', port=5000,debug=False)
 
 # TODO
-# allow file and directory tree editing
-# integrate a project demo?
-# run Lemmings in a browser with cheerpj?  https://cheerpj.com/
-# possibly move commands to backend?
+# Implement mkdir, mv, and cp
+# Implement upload
+# Decide how to tackle directory permissions
+# Fix executable execution

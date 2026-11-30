@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <link rel="stylesheet" href="/static/style.css">
+    <link rel="icon" href="/static/home/.misc/favicon.svg" type="image/x-icon" />
+</head>
+<style>
+    @font-face {
+        font-family: terminus;
+        src: url(/static/fonts/Terminus.ttf);
+    }
+
+  .nano_header {
+    background-color: #dddddd;
+    color: #202020;
+    width: 100%;
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 20px;
+  }
+
+  .nano_footer {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    color: #dddddd;
+    margin-bottom: 10px;
+    margin-left: 10px;
+    width: 100%;
+    height: 72px;
+  }
+
+  .footer_prompt {
+    background-color: #dddddd;
+    color: #202020;
+  }
+
+  .footer_line {
+    display: table;
+    width: 100%;
+    table-layout: fixed;
+  }
+
+  .footer_line span.footer_element {
+    display: table-cell;
+    text-align: center;
+  }
+
+  .unwritable {
+    width: fit-content;
+    margin-inline: auto;
+    background-color: #dddddd;
+    color:#ffffff;
+  }
+
+  #content {
+    position: fixed;
+    top: 20px;
+    bottom: 82px;
+    color: #dddddd;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    width: 100%;
+  }
+  #text-box {
+    color: #dddddd;
+    width: 100%;
+    height: 100%;
+    font-family: terminus;
+    background-color: #202020;
+    font-size: 14pt;
+    border: none;
+    box-shadow: none;
+    outline: none;
+    autofocus: true;
+  }
+  textarea:hover,
+  textarea:focus {
+    border: none;
+    outline: none;
+  }
+
+
+</style>
+<body>
+{% import "components.html" as components %}
+  <form id="terminal_form">
+    <div class="nano_header" >GNU nano 7.2</div>
+
+    <div id="content" tabindex="0" style="outline: none;"><textarea id="text-box"></textarea></div>
+
+    <div class="nano_footer">
+      <div class="unwritable">[ <span id="msg"></span> ]</div>
+      <div class="footer_line">
+        <span class="footer_element"><span class="footer_prompt">^X</span> <span id="exit" class="button" style="color:#dddddd;">Exit</span></span>
+        <span class="footer_element"><span class="footer_prompt">^J</span> <span id="terminal" class="button" style="color:#dddddd;">Exit to Terminal</span></span>
+        <span class="footer_element"><span class="footer_prompt">^K</span> Copy</span>
+        <span class="footer_element"><span class="footer_prompt">^U</span> Paste</span>
+        <span class="footer_element"><span class="footer_prompt">M-U</span> Undo</span>
+        <span class="footer_element"><span class="footer_prompt">M-Q</span> Previous</span>
+        <span class="footer_element"><span class="footer_prompt">^B</span> Back</span>
+      </div>
+      <div class="footer_line">
+        <span class="footer_element"><span class="footer_prompt">^H</span> <span id="home" class="button" style="color:#dddddd;">Home</span></span>
+        <span class="footer_element"><span class="footer_prompt">^A</span> <span id="about" class="button" style="color:#dddddd;">About</span></span>
+        <span class="footer_element"><span class="footer_prompt">^P</span> <span id="projects" class="button" style="color:#dddddd;">Projects</span></span>
+        <span class="footer_element"><span class="footer_prompt">^C</span> <span id="cats" class="button" style="color:#dddddd;">Cats</span></span>
+        <span class="footer_element"><span class="footer_prompt">M-E</span> Redo</span>
+        <span class="footer_element"><span class="footer_prompt">M-W</span> Next</span>
+        <span class="footer_element"><span class="footer_prompt">^F</span> Forward</span>
+      </div>
+    </div>
+  </form>
+</body>
+<script>
+  const content_path = "{{file}}";
+  const pretty_render = false;
+</script>
+<script src="{{ url_for('static', filename='js/utils.js') }}" type="module"></script>
+<script src="{{ url_for('static', filename='js/nano-edit.js') }}" type="module"></script>
+</html>

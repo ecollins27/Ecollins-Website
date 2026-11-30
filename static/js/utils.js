@@ -1,6 +1,5 @@
 const animationLength = 1000;
-export const manifest = await getContents("/static/manifest.json");
-export const fileStructure = JSON.parse(manifest);
+export const manifest = await getManifest("/static/manifest.json");
 export var filePath = window.location.pathname.substring(1);
 if (isValid(filePath) && isFile(filePath)){
     filePath = filePath.split('/').slice(0, -1).join('/');
@@ -32,12 +31,20 @@ export function onMobile(){
     return check;
 }
 
-export async function getContents(path){
-    const response = await fetch(path);
-    if (!response.ok) {
-        throw new Error('Failed to load ${path}');
+export async function getManifest(path){
+    var text = localStorage.getItem("manifest");
+    if (text == null){
+        const response = await fetch("/static/manifest.json");
+        if (!response.ok) {
+            throw new Error('Failed to load ${path}');
+        }
+        text = await response.text();
     }
-    return await response.text();
+    return JSON.parse(text);
+}
+
+export function cacheManifest(){
+    localStorage.setItem("manifest", JSON.stringify(manifest));
 }
 
 export function addImage(parentElement, src, height, caption){
@@ -65,7 +72,6 @@ export function addListHeader(parentElement, name, id, color, num){
         for (var optionId of optionIds){
             if (optionId != ""){
                 optionElement = document.getElementById(optionId);
-                console.log(optionElement.style.visibility);
                 optionElement.style.visibility = mobile? (optionElement.style.visibility == 'visible'? 'hidden':'visible'):'visible';
             }
         }
@@ -176,9 +182,9 @@ export function isValid(absolute){
         absoluteSplit.splice(index, 1);
         index = absoluteSplit.indexOf("");
     }
-    var fileSystem = fileStructure;
+    var fileSystem = manifest;
     for (let i = 0; i < absoluteSplit.length; i++){
-        fileSystem = fileSystem[absoluteSplit[i]];
+        fileSystem = fileSystem["content"][absoluteSplit[i]];
         if (fileSystem == null){
             return false;
         }
@@ -186,31 +192,67 @@ export function isValid(absolute){
     return true;
 }
 
-export function isFile(absolutePath){
-    var fileSystem = fileStructure;
-    var absoluteSplit = absolutePath.split("/");
-    for (let i = 0; i < absoluteSplit.length; i++){
-        if (absoluteSplit[i] != ""){
-            fileSystem = fileSystem[absoluteSplit[i]];
+function getManifestMatches(path, m, regex){
+    if (regex.test(path)){
+        const cp = { ...m };
+        cp["name"] = path;
+        return [cp];
+    }
+
+    if (!m["is_dir"]){
+        return [];
+    }
+    var matches = [];
+    for (const [key, value] of Object.entries(m["content"])){
+        const sub_matches = getManifestMatches(path + "/" + key, value, regex);
+        for (const val of sub_matches){
+            matches.push(val);
         }
     }
-    return Object.keys(fileSystem).length == 0;
+    return matches;
+}
+
+export function getMatches(regex){
+    if (regex == "/"){
+        regex = "";
+    }
+    regex = new RegExp("^" + regex.replaceAll("*", "[^/]*").replaceAll("?", "[^/]") + "$", "");
+    return getManifestMatches("", manifest, regex);
+}
+
+export function isFile(absolutePath){
+    const file = get(absolutePath);
+    return !file['is_dir'];
+}
+
+export function get(absolutePath){
+    var absoluteSplit = absolutePath.split('/');
+    var fileSystem = manifest;
+    for (let i = 0; i < absoluteSplit.length; i++){
+        if (absoluteSplit[i].length > 0){
+            fileSystem = fileSystem["content"][absoluteSplit[i]];
+            if (fileSystem == null){
+                return null;
+            }
+        }
+    }
+    return fileSystem;
 }
 
 export function listObjects(absolutePath){
-    var fileSystem = fileStructure;
+    var fileSystem = manifest;
     var directoryName = "";
     const fileSplit = absolutePath.split('/');
     for (let i = 0; i < fileSplit.length; i++){
         if (fileSplit[i] != ""){
-            fileSystem = fileSystem[fileSplit[i]];
+            fileSystem = fileSystem["content"][fileSplit[i]];
         }
         if (fileSystem == null){
             return [];
         }
     }
     var fileList = [];
-    for (const [key, value] of Object.entries(fileSystem)){
+    for (const [key, value] of Object.entries(fileSystem["content"])){
         fileList.push(key);
     }
     return fileList;
@@ -229,55 +271,41 @@ export function isExecutable(absolutePath){
 }
 
 export function getAbsolutePath(relative){
-    if (relative.startsWith('/')){
-        return relative.substring(1);
+    if (relative.startsWith("/")){
+        const relSplit = relative.split("/").filter(item => (item != "." && item != ""));
+        return relSplit.join("/");
     }
-    var absoluteSplit = filePath.split("/")
-    var index = absoluteSplit.indexOf("");
-    while (index >= 0){
-        absoluteSplit.splice(index, 1);
-        index = absoluteSplit.indexOf("");
+    var index = 0;
+    var absoluteSplit = filePath.split("/");
+    for (const val of relative.split("/")){
+        absoluteSplit.push(val);
     }
-    var relativeSplit = relative.split("/");
-    index = relativeSplit.indexOf("");
-    while (index >= 0){
-        relativeSplit.splice(index, 1);
-        index = relativeSplit.indexOf("");
-    }
-    for (let i = 0; i < relativeSplit.length; i++){
-        if (relativeSplit[i] == '.'){
-            continue;
-        } else if (relativeSplit[i] == '..'){
-            absoluteSplit.pop();
+    absoluteSplit = absoluteSplit.filter(item => (item != "." && item != ""));
+    while (index < absoluteSplit.length){
+        if (absoluteSplit[index] == ".."){
+            if (index == 0){
+                absoluteSplit.splice(index, 1);
+            } else {
+                absoluteSplit.splice(index - 1, 2);
+                index--;
+            }
         } else {
-            absoluteSplit.push(relativeSplit[i]);
+            index++;
         }
     }
-    return absoluteSplit.join('/');
+    return absoluteSplit.join("/");
 }
 
 export function getRelativePath(path){
-    var absolutePath = getAbsolutePath(path);
-    const absoluteSplit = absolutePath.split("/");
-    var index = absoluteSplit.indexOf("");
-    while (index >= 0){
-        absoluteSplit.splice(index, 1);
-        index = absoluteSplit.indexOf("");
-    }
-    const fileSplit = filePath.split("/");
-    index = fileSplit.indexOf("");
-    while (index >= 0){
-        fileSplit.splice(index, 1);
-        index = fileSplit.indexOf("");
-    }
+    var absoluteSplit = getAbsolutePath(path).split("/").filter(item => (item != "." && item != ""));
+    const fileSplit = getAbsolutePath("/" + filePath).split("/").filter(item => (item != "." && item != ""));
     var relative = "";
     var index = fileSplit.length - 1;
-    while (index >= 0 && (index >= absoluteSplit.length || (absoluteSplit[index] != fileSplit[index]))){
-        relative += "/..";
+    while (index >= 0 && (index >= absoluteSplit.length || absoluteSplit[index] != fileSplit[index])){
+        relative += "../";
         index--;
     }
-    for (let i = index + 1; i < absoluteSplit.length; i++){
-        relative += "/" + absoluteSplit[i];
-    }
-    return relative.substring(1);
+    absoluteSplit = absoluteSplit.slice(index + 1, absoluteSplit.length);
+    relative += absoluteSplit.join("/");
+    return relative;
 }

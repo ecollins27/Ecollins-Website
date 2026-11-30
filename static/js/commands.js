@@ -54,10 +54,12 @@ export function setDefaultFileDisplay(dt){
     defaultFileDisplay = dt;
 }
 
+var commands = {};
+
 function executeCd(commandSplit){
     if (commandSplit.length == 1){
         window.location = '/';
-        return [commandOutput, path, true];
+        return ["", path, true];
     }
     var commandOutput;
     var path = utils.filePath;
@@ -81,53 +83,91 @@ function executeCd(commandSplit){
     }
     return [commandOutput, path, false];
 }
+commands["cd"] = executeCd;
 
 function executeLs(commandSplit){
-    var commandOutput;
+    var commandOutput = "";
     var path = utils.filePath;
-    var absolutePath;
-    if (commandSplit.length > 1){
-        var argumentSplit = commandSplit[1].split('/');
-        if (commandSplit[1].startsWith('/')){
-            argumentSplit.splice(0, 1);
-            absolutePath = argumentSplit.join('/');
+    var verbose = false;
+    var regex = null;
+    var absolute = false;
+    for (let i = 1; i < commandSplit.length; i++){
+        if (commandSplit[i] == '-l'){
+            verbose = true;
         } else {
-            absolutePath = utils.getAbsolutePath(argumentSplit.join('/'));
+            absolute = commandSplit[i].startsWith("/");
+            regex = "/" + utils.getAbsolutePath(commandSplit[i]);
+        }
+    }
+    var matches;
+    if (regex == null){
+        matches = [utils.get(path)];
+        if (matches[0] == null){
+            return ["", path, false];
         }
     } else {
-        absolutePath = utils.filePath;
+        matches = utils.getMatches(regex);
     }
-    if (!utils.isValid(absolutePath)){
-        return ["Directory /" + absolutePath + " does not exist", path, false];
+    if (matches.length <= 0){
+        return ["No directory or file matching " + regex + " exists", path, false];
     }
-    var fileSystem = utils.fileStructure;
-    var directoryName = "";
-    const fileSplit = absolutePath.split('/');
-    for (let i = 0; i < fileSplit.length; i++){
-        if (fileSplit[i] != ""){
-            fileSystem = fileSystem[fileSplit[i]];
-            directoryName = fileSplit[i];
-        }
-        if (fileSystem == null){
-            return ["directory " + fileSplit[i] + " does not exist", path, false];
-        }
-    }
-    commandOutput = "";
-    for (const [key, value] of Object.entries(fileSystem)){
-        if (!utils.isFile(absolutePath + "/" + key)){
-            commandOutput += "{c#0398fc}";
-        } else if (utils.isExecutable(absolutePath + "/" + key)){
-            commandOutput += "{c#00ff00}";
-        }
-        commandOutput += key + "  ";
-        if (!utils.isFile(absolutePath + "/" + key)){
-            commandOutput += "{c#0398fc}";
-        } else if (utils.isExecutable(absolutePath + "/" + key)){
-            commandOutput += "{c#00ff00}";
+    var dirs = [];
+    var file_name;
+    for (const file of matches){
+        if (file["is_dir"]){
+            dirs.push(file);
+            continue;
+        } else {
+            if (verbose){
+                commandOutput += "-" + (file["read"]? "r":"-") + (file["write"]? "w":"-") + (file["execute"]? "x":"-");
+                commandOutput += " root ";
+            }
+            file_name = absolute? file["name"]:utils.getRelativePath(file["name"]);
+            if (file["execute"]){
+                commandOutput += "{c#00ff00}" + file_name + "{c#00ff00}";
+            } else {
+                commandOutput += file_name;
+            }
+            commandOutput += verbose? "\n":"  ";
         }
     }
-    return [commandOutput, path, false];
+    if (dirs.length <= 0){
+        return [commandOutput, path, false];
+    }
+    if (commandOutput.length > 0){
+        commandOutput += verbose? "\n":"\n\n";
+    }
+    for (const file of dirs){
+        if (dirs.length > 1){
+            file_name = absolute? file["name"]:utils.getRelativePath(file["name"]);
+            if (file_name.length <= 0){
+                file_name = ".";
+            }
+            commandOutput += file_name + ":\n";
+        }
+        for (const [key, value] of Object.entries(file["content"])){
+            if (verbose){
+                commandOutput += (value["is_dir"]? "d":"-") + (value["read"]? "r":"-") + (value["write"]? "w":"-") + (value["execute"]? "x":"-");
+                commandOutput += " root ";
+            }
+            if (value["is_dir"]){
+                commandOutput += "{c#0398fc}";
+            } else if (value['execute']){
+                commandOutput += "{c#00ff00}";
+            }
+            commandOutput += key;
+            if (value["is_dir"]){
+                commandOutput += "{c#0398fc}";
+            } else if (value['execute']){
+                commandOutput += "{c#00ff00}";
+            }
+            commandOutput += verbose? "\n":"  ";
+        }
+        commandOutput += "\n\n";
+    }
+    return [commandOutput.length <= 2? "":commandOutput.substring(0, commandOutput.length - 2), path, false];
 }
+commands["ls"] = executeLs;
 
 function getNextHTML(commandOutput, num, path){
     commandOutput = commandOutput.replaceAll("\"", "&quot;");
@@ -144,26 +184,29 @@ function executeNano(commandSplit){
         commandOutput = "command nano requires exactly 1 argument";
     } else {
         var absolutePath = utils.getAbsolutePath(commandSplit[1]);
-        if (!utils.isValid(absolutePath)){
-            return ["File /" + absolutePath + " does not exist", path, false];
-        } else if (!utils.isFile(absolutePath)){
+        const file = utils.get(absolutePath);
+        if (file == null){
+            window.location = "/" + absolutePath + "?display_type=nano-edit";
+            return [commandOutput, path, true];
+        } else if (file["is_dir"]){
             return [absolutePath + " is not a file", path, false];
         }
-        var text_file = false;
-        for (let i = 0; i < text_extensions.length; i++){
-            if (absolutePath.endsWith(text_extensions[i])){
-                text_file = true;
-            }
-        }
-        if (!text_file){
+        if (file["type"] != "text"){
             return ["File /" + absolutePath + " is not a text file", path, false];
+        } else if (!file["read"]){
+            return ["User does not have read permissions for /" + absolutePath, path, false];
         }
         var directory = absolutePath.split('/').pop();
-        window.location = "/" + absolutePath + "?display_type=nano";
+        if (!file["write"] || file["pretty_render"]){
+            window.location = "/" + absolutePath + "?display_type=nano";
+        } else {
+            window.location = "/" + absolutePath + "?display_type=nano-edit";
+        }
         return [commandOutput, path, true];
     }
     return [commandOutput, path, false];
 }
+commands["nano"] = executeNano;
 
 function executeTilde(commandSplit){
     var commandOutput;
@@ -177,21 +220,23 @@ function executeTilde(commandSplit){
         } else if (!utils.isFile(absolutePath)){
             return [absolutePath + " is not a file", path, false];
         }
-        var text_file = false;
-        for (let i = 0; i < text_extensions.length; i++){
-            if (absolutePath.endsWith(text_extensions[i])){
-                text_file = true;
-            }
-        }
-        if (!text_file){
+        const file = utils.get(absolutePath);
+        if (file["type"] != "text"){
             return ["File /" + absolutePath + " is not a text file", path, false];
+        } else if (!file["read"]){
+            return ["User does not have read permissions for /" + absolutePath, path, false];
         }
         var directory = absolutePath.split('/').pop();
-        window.location = "/" + absolutePath + "?display_type=tilde";
+        if (!file["write"] || file["pretty_render"]){
+            window.location = "/" + absolutePath + "?display_type=tilde";
+        } else {
+            window.location = "/" + absolutePath + "?display_type=tilde-edit";
+        }
         return [commandOutput, path, true];
     }
     return [commandOutput, path, false];
 }
+commands["tilde"] = executeTilde;
 
 function executeCat(commandSplit){
     var path = utils.filePath;
@@ -208,14 +253,169 @@ function executeCat(commandSplit){
             text_file = true;
         }
     }
-    if (!text_file){
+    const file = utils.get(absolutePath);
+    if (file["type"] != "text"){
         return ["File /" + absolutePath + " is not a text file", path, false];
     }
-    const text = all_pages["/" + absolutePath].pretty_render + "-" + all_pages["/" + absolutePath].value
+    if (!file["read"]){
+        return ["User does not have read permissions for /" + absolutePath, path, false];
+    }
+    const text = file["pretty_render"] + "-" + file["content"]
     const div = document.createElement("div");
     div.textContent = text;
     return [div.innerHTML, path, false];
 }
+commands["cat"] = executeCat;
+
+function executeReset(commandSplit){
+    var path = utils.filePath;
+    var confirmed = false;
+    for (let i = 1; i < commandSplit.length; i++){
+        if (commandSplit[i] == "-y"){
+            confirmed = true;
+            break;
+        }
+    }
+    if (confirmed){
+        localStorage.clear();
+        window.location = "/";
+        return ["", path, true];
+    } else {
+        return ["To confirm reset, run \"reset -y\"", path, false];
+    }
+}
+commands["reset"] = executeReset;
+
+function executeDownload(commandSplit){
+    var commandOutput;
+    if (commandSplit.length == 1){
+        commandOutput = "command download requires exactly 1 argument"
+    } else {
+        var absolutePath = utils.getAbsolutePath(commandSplit[1]);
+        if (!utils.isValid(absolutePath)){
+            commandOutput = "File " + absolutePath + " does not exist";
+        } else if (!utils.isFile(absolutePath)){
+            commandOutput = "/" + absolutePath + " is not a file";
+        } else {
+            window.open("/api/download/" + absolutePath, '_blank').focus();
+            commandOutput = "File /" + absolutePath + " successfully downloaded";
+        }
+    }
+    return [commandOutput, utils.filePath, false];
+}
+commands["download"] = executeDownload;
+
+function executeEcho(commandSplit){
+    var commandOutput;
+    if (commandSplit.length > 1){
+        commandOutput = commandSplit.slice(1, commandSplit.length).join(" ").replaceAll("\"", "").replace("\'", "");
+    } else {
+        commandOutput = "";
+    }
+    return [commandOutput, utils.filePath, false];
+}
+commands["echo"] = executeEcho;
+
+function recursiveRemove(path, file, verbose){
+    var commandOutput = "";
+    for (const [key, value] of Object.entries(file["content"])){
+        if (value["is_dir"]){
+            commandOutput += recursiveRemove(path + "/" + key, value, verbose);
+        }
+        if (!value["write"]){
+            commandOutput += "Cannot delete write protected file \"" + path + "/" + key + "\"\n";
+        } else {
+            delete file["content"][key];
+            if (verbose){
+                commandOutput += "Removed " + path + "/" + key + "\n";
+            }
+        }
+    }
+    return commandOutput;
+}
+
+function executeRm(commandSplit){
+    var commandOutput = "";
+    var r = false, v = false;
+    var regex = "";
+    for (let i = 1; i < commandSplit.length; i++){
+        if (commandSplit[i].startsWith("-")){
+            r = r || commandSplit[i].includes("r");
+            v = v || commandSplit[i].includes("v");
+        } else {
+            regex = "/" + utils.getAbsolutePath(commandSplit[i]);
+        }
+    }
+    if (regex == null){
+        return ["At least one file or directory must be specified", utils.filePath, false];
+    }
+    const matches = utils.getMatches(regex);
+    var file_name;
+    var parentDir;
+    for (const file of matches){
+        if (!file["write"]){
+            commandOutput += "Cannot delete write protected file \"" + file["name"] + "\"\n";
+            continue;
+        }
+        if (file["is_dir"]){
+            if (!r){
+                commandOutput += "Cannot delete directory \"" + file["name"] + "\"\n";
+            } else {
+                commandOutput += recursiveRemove(file["name"], file, v);
+                file_name = file["name"].split("/").pop();
+                parentDir = utils.get("/" + file["name"].split("/").slice(0, -1).join("/"));
+                delete parentDir["content"][file_name];
+                if (v){
+                    commandOutput += "Removed " + (file["name"] == ""? "/":file["name"]) + "\n";
+                }
+            }
+        } else {
+            file_name = file["name"].split("/").pop();
+            parentDir = utils.get("/" + file["name"].split("/").slice(0, -1).join("/"));
+            delete parentDir["content"][file_name];
+            if (v){
+                commandOutput += "Removed " + file["name"] + "\n";
+            }
+        }
+    }
+    utils.cacheManifest();
+//    if (r && f && rootDir){
+//        commandOutput = "{v640,480,/.misc/Rick-Astley-Never-Gonna-Give-You.mp4}\nNice try ;)";
+//    } else {
+//        commandOutput = "Unable to delete write-protected files";
+//    }
+    return [commandOutput, utils.filePath, false];
+}
+commands["rm"] = executeRm;
+
+function executeMkDir(commandSplit){
+    if (commandSplit.length != 2){
+        return ["mkdir requires exactly one parameter", utils.filePath, false];
+    }
+    const dirLocation = utils.getAbsolutePath(commandSplit[1]);
+    const dirName = dirLocation.split("/").pop();
+    const parentDir = utils.get("/" + dirLocation.split("/").slice(0, -1).join("/"));
+}
+
+function executeTest(commandSplit){
+    const regex = "/" + utils.getAbsolutePath(commandSplit[1]);
+    const matches = utils.getMatches(regex);
+    var commandOutput = "";
+    for (let i = 0; i < matches.length; i++){
+        commandOutput += utils.getRelativePath(matches[i]["name"]) + "\n";
+    }
+    return [commandOutput, utils.filePath, false];
+}
+commands["test"] = executeTest;
+
+commands["neofetch"] = (commandSplit) => {return [utils.get("/home.txt")["content"], utils.filePath, false];};
+commands["home"] = (commandSplit) => { return executeCd(["cd", "/"]); };
+commands["visitors"] = (commandSplit) => { return ["{c#ffff00}" + visits + "{c#ffff00} people have visited this website!", utils.filePath, false]; };
+commands["help"] = (commandSplit) => { return ["This website simulates a Linux kernel.  Basic commands such as cd, ls, cat, nano, and neofetch are all the valid commands and operate as intended.\n\nThe following custom commands are also included:\n\n{c#ffff00}home{c#ffff00} - returns to the home page\n{c#ffff00}visitors{c#ffff00} - displays the number of visits to the site's homepage\n{c#ffff00}download{c#ffff00} - downloads the specified file\n\nNaturally, the kernel contains a number of easter eggs.  How many can you find?", utils.filePath, false]; };
+commands["clear"] = (commandSplit) => { return executeCd(["cd", "/" + utils.filePath]); };
+commands["vim"] = (commandSplit) => { window.location = "/.misc/no.txt?display_type=nano"; return ["", utils.filePath, true]; };
+commands["vi"] = commands["vim"];
+commands["shutdown"] = (commandSplit) => { window.location = "/crash"; return ["", utils.filePath, true]; };
 
 export function executeCommand(command){
     commandHistory.push(command);
@@ -226,108 +426,20 @@ export function executeCommand(command){
     terminalNum++;
     var commandOutput;
     var path = utils.filePath;
-    var end;
+    var end = false;
     if (commandSplit[0] == "sudo"){
         commandSplit = commandSplit.slice(1);
     }
     if (commandSplit.length == 0) {
         commandOutput = "";
-    } else if (commandSplit[0] == "cd"){
-        [commandOutput, path, end] = executeCd(commandSplit);
-        if (end){
-            return null;
-        }
-    } else if (commandSplit[0] == 'ls'){
-        [commandOutput, path, end] = executeLs(commandSplit);
-        if (end){
-            return null;
-        }
-    } else if (commandSplit[0] == "neofetch") {
-        commandOutput = all_pages["/home.txt"].value;
-    } else if (commandSplit[0] == "home"){
-        [commandOutput, path, end] = executeCd(["cd","/"]);
-        if (end){
-            return null;
-        }
-    } else if (commandSplit[0] == "visitors") {
-        commandOutput = "{c#ffff00}" + visits + "{c#ffff00} people have visited this website!";
-    } else if (commandSplit[0] == "help") {
-        commandOutput = "This website simulates a Linux kernel.  Basic commands such as cd, ls, cat, nano, and neofetch are all the valid commands and operate as intended.\n\nThe following custom commands are also included:\n\n{c#ffff00}home{c#ffff00} - returns to the home page\n{c#ffff00}visitors{c#ffff00} - displays the number of visits to the site's homepage\n{c#ffff00}download{c#ffff00} - downloads the specified file\n\nNaturally, the kernel contains a number of easter eggs.  How many can you find?";
-    } else if (commandSplit[0] == "download"){
-        if (commandSplit.length == 1){
-            commandOutput = "command download requires exactly 1 argument"
-        } else {
-            var absolutePath = utils.getAbsolutePath(commandSplit[1]);
-            if (!utils.isValid(absolutePath)){
-                commandOutput = "File " + absolutePath + " does not exist";
-            } else if (!utils.isFile(absolutePath)){
-                commandOutput = "/" + absolutePath + " is not a file";
-            } else {
-                window.open("/api/download/" + absolutePath, '_blank').focus();
-                commandOutput = "File /" + absolutePath + " successfully downloaded";
-            }
-        }
-    } else if (commandSplit[0] == "cat"){
-        [commandOutput, path, end] = executeCat(commandSplit);
-        if (end){
-            return null;
-        }
-    } else if (commandSplit[0] == 'nano'){
-        [commandOutput, path, end] = executeNano(commandSplit);
-        if (end){
-            return null;
-        }
-    } else if (commandSplit[0] == 'tilde'){
-        [commandOutput, path, end] = executeTilde(commandSplit);
-        if (end){
-            return null;
-        }
-    } else if (commandSplit[0] == 'clear'){
-        window.location = '/' + utils.filePath;
-        return null;
-    } else if (commandSplit[0] == 'echo'){
-        end = false;
-        if (commandSplit.length > 1){
-            commandOutput = commandSplit.slice(1, commandSplit.length).join(" ").replaceAll("\"", "").replace("\'", "");
-        } else {
-            commandOutput = "";
-        }
-    } else if (commandSplit[0] == "vim" || commandSplit[0] == "vi"){
-        window.location = "/.misc/no.txt?display_type=nano";
-        return;
-    } else if (commandSplit[0] == "shutdown"){
-        window.location = "/crash";
-        return;
-    } else if (commandSplit[0] == "rm"){
-        var r = false, f = false;
-        var rootDir = false;
-        for (let i = 1; i < commandSplit.length; i++){
-            if (commandSplit[i].startsWith("-")){
-                r = r || commandSplit[i].includes("r");
-                f = f || commandSplit[i].includes("f");
-            } else if (commandSplit[i].endsWith("*") && utils.getAbsolutePath(commandSplit[i].substring(0, commandSplit[i].length - 1)) == ""){
-                rootDir = true;
-            } else if (utils.getAbsolutePath(commandSplit[i]) == ""){
-                rootDir = true;
-            }
-        }
-        if (r && f && rootDir){
-            commandOutput = "{v640,480,/.misc/Rick-Astley-Never-Gonna-Give-You.mp4}\nNice try ;)";
-        } else {
-            commandOutput = "Unable to delete write-protected files";
-        }
+    }
+    if (!Object.hasOwn(commands, commandSplit[0])){
+        commandOutput = commandSplit[0] + ": command not found";
     } else {
-        var absolutePath = utils.getAbsolutePath(command);
-        if (utils.isValid(absolutePath) && utils.isFile(absolutePath)){
-            if (!utils.isExecutable(absolutePath)){
-                commandOutput = "File /" + absolutePath + " is not executable";
-            } else {
-                window.location = "/" + absolutePath;
-                return;
-            }
-        } else {
-            commandOutput = commandSplit[0] + ": command not found";
-        }
+        [commandOutput, path, end] = commands[commandSplit[0]](commandSplit);
+    }
+    if (end){
+        return null;
     }
     terminalNum++;
     terminal_form.insertAdjacentHTML("beforeend", getNextHTML(commandOutput, numLines, path));

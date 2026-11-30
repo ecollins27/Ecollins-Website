@@ -97,7 +97,7 @@
   </form>
 </body>
 <script>
-  const content = {{ content | tojson }}
+  const content_path = "{{ file }}";
 </script>
 <script src="{{ url_for('static', filename='js/utils.js') }}" type="module"></script>
 <script src="{{ url_for('static', filename='js/nano.js') }}" type="module"></script>

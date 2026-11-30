@@ -69,6 +69,12 @@ function nextAnimation(num, input){
     } else {
         element = document.getElementById("output_" + num);
         ghost = document.getElementById("ghost_output_" + num);
+        const file_content = utils.get(ghost.textContent);
+        if (num < numLines && file_content != null && ghost.textContent != ""){
+            ghost.textContent = file_content["content"];
+            element.dataset.text += file_content["content"];
+            console.log("here");
+        }
     }
     var text = element.dataset.text;
     var pretty = true;
@@ -150,8 +156,7 @@ function type(element, ghost, text, current_color, current_size, delay, char_per
                         ghost.innerHTML = ghost.innerHTML.replace('{o' + data.join(',') + "}", html);
                     }
                 } else if (elementType == 'f'){
-                    console.log(utils.filePath + "/" + data[0]);
-                    var html = all_pages[utils.filePath + "/" + data[0]].value;
+                    var html = utils.get(utils.filePath + "/" + data[0])["content"];
                     element.insertAdjacentHTML("beforeend", html);
                     ghost.innerHTML += html;
                 }

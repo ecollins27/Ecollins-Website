@@ -16,12 +16,20 @@
         <input type="submit" hidden>
         <div>
             {% for line in lines %}
-                {{ components.header(line.path, line.num) }}
-                {{ components.content(line.input, line.output, line.num, line.pretty_render) }}
+                <span id="header_{{line['num']}}" class="terminal_header">root@ehrencollins.org<span style="color: #ffffff;">:</span><span style="color:#0077ff;">{{line["path"]}}</span><span style="color:#ffffff;">$</span></span>
+
+                <span class="typewriter">
+                    <span class="ghost">{{line["input"]}}</span>
+                    <span id="input_{{line['num']}}" class="terminal_content" data-text="{{line['input']}}"></span>
+                </span>
+                <div class="typewriter">
+                    <span id="ghost_output_{{line['num']}}" class="ghost">{{line["output_path"]}}</span>
+                    <span id="output_{{line['num']}}" class="terminal_content" data-text="{{line['pretty_render']}}-"></span>
+                </div>
             {% endfor %}
         </div>
-        {{ components.header( path , lines | length) }}
-        {{ components.terminal_input(0) }}
+        <span id="header_{{lines | length}}" class="terminal_header">root@ehrencollins.org<span style="color: #ffffff;">:</span><span style="color:#0077ff;">{{path}}</span><span style="color:#ffffff;">$</span></span>
+        <input type="text" id="terminal_input_0" name="textbox" autocomplete="off" size=100>
     </form>
 </body>
 <script>

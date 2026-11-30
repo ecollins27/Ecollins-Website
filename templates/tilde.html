@@ -75,7 +75,6 @@
 
 </style>
 <body>
-{% import "components.html" as components %}
   <form id="terminal_form" style="margin: 0px;">
     <input type="submit" hidden>
     <div class="tilde_header">
@@ -95,8 +94,8 @@
   </form>
 </body>
 <script>
-  const content = {{ content | tojson }}
+  const content_path = "{{file}}";
 </script>
 <script src="{{ url_for('static', filename='js/utils.js') }}" type="module"></script>
-<script src="{{ url_for('static', filename='js/nano.js') }}" type="module"></script>
+<script src="{{ url_for('static', filename='js/tilde.js') }}" type="module"></script>
 </html>
