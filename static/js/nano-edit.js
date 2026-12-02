@@ -7,7 +7,7 @@ var file = utils.get(content_path);
 var isNew = file == null;
 const msg = document.getElementById("msg");
 if (!isNew){
-    element.textContent = file['content'];
+    element.textContent = await utils.getFileContent(content_path);
     msg.textContent = "Read " + element.textContent.split("\n").length + " lines";
 } else {
     element.textContent = "";
@@ -40,20 +40,19 @@ document.getElementById("cats").addEventListener("click", function(event) {
     window.location = "/pages/cats/cats.txt?display_type=nano";
 });
 
-function save(){
+async function save(){
     if (isNew){
         const file_name = content_path.split('/').pop();
-        console.log(file_name);
         file = {"name": file_name, "is_dir": false, "read": true, "write": true, "execute": false, "pretty_render": false, "type": "text"};
         parentDirectory["content"][file_name] = file;
         isNew = false;
     }
-    file['content'] = element.value;
-        msg.textContent = "Read " + element.textContent.split("\n").length + " lines";
+    await utils.cacheFileContent(content_path, element.value);
+    msg.textContent = "Read " + element.textContent.split("\n").length + " lines";
     utils.cacheManifest();
 }
 
-element.addEventListener("keydown", function(event){
+element.addEventListener("keydown", async function(event){
     if (event.ctrlKey && (event.key == 'x' || event.key == 'X')){
         event.preventDefault();
         window.location = document.referrer;
@@ -80,10 +79,10 @@ element.addEventListener("keydown", function(event){
         return;
     } else if (event.ctrlKey && (event.key == 's' || event.key == 'S')){
         event.preventDefault();
-        save();
+        await save();
     }
 });
 
-window.addEventListener("beforeunload", function(event){
-    save();
+window.addEventListener("beforeunload", async function(event){
+    await save();
 });

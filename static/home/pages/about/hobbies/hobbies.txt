@@ -33,5 +33,5 @@ As you might expect, I am interested in all things computers, whether that be bu
 
 
 {c#ff00ff,18}Video Games{c#ff00ff,18}
-I am also an avid video game fan!  I typically enjoy souls-borne and souls-like games as well more story driven games like Ghost of Tsushima and God of War.  I have been trying to get into different video game genres.  I am currently playing through Death Stranding II and Skyrim for the first time.
+I am also an avid video game fan!  I typically enjoy souls-borne and souls-like games as well more story driven games like Ghost of Tsushima and God of War.  I have been trying to get into different video game genres.  I recently finished Galactic Racer and am currently playing through Death Stranding II and Skyrim for the first time.
 {ids3.jpg,300,}  {igot.jpg,300,}  {ieldenring.jpg,300,}

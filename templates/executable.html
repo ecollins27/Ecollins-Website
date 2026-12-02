@@ -18,12 +18,20 @@
 </style>
 <body>
 <div id="content" tabindex="0"></div>
-<div style="color: #ffffff;white-space: pre-wrap;">{{description}}</div>
-<div id="home" class="button" style="color:#00ff00;">Home</div>
+<div id="desc" style="color: #ffffff;white-space: pre-wrap;"></div>
+<form action="/"><div id="home" class="button" style="color:#00ff00;">Home</div></form>
 </body>
-<script>
+<script type="module">
+    import * as utils from "{{ url_for('static', filename='js/utils.js') }}"
     const highScores = {{ high_scores }};
+    const js_path = "{{ js_file }}";
+    const file = utils.get(js_path);
+    if (file == null){
+        utils.display404();
+    } else {
+        const content = await utils.getFileContent(js_path);
+        eval(content);
+    }
 </script>
 <script src="{{ url_for('static', filename='js/utils.js') }}" type="module"></script>
-<script src="{{ url_for('static', filename='js/' + js_file) }}"></script>
 </html>

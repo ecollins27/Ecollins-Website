@@ -1,0 +1,21 @@
+Every page in this website (with the exception of the contact page) uses the exact same rendering method.
+
+Each page is represented by a single text file that Javascript loads and parses on the fly.  The text file uses a custom language to text size and color, buttons, dropdown menus, images, videos, and even more complicated html.  View the raw text for this page {bhere,/docs/page-language.txt?display_type=nano-edit,#00ff00}.
+
+I kept forgetting the syntax so I wrote it down.
+
+Text coloring/sizing - c#hex,optional_size - {c#ffff00,18}This is yellow{c#ffff00,18}
+
+Buttons - bButton Text,https://link-to-site.com,#hex - {bSample Button,http://toastytech.com/evil/index.html,#ff0000}
+
+Dropdowns
+    - Header - hHeader Text,header_id,https://link-to-site.com,#hex - {hExample Dropdown,example,/toastytech.com/evil/index.html,#ffffff}
+    - Option - oheader_id,Option Text,https://link-to-site.com,#hex - {oexample,Example Option,http://toastytech.com/evil/index.html,#00ff00}
+    {oexample,Example Option2,http://toastytech.com/evil/index.html,#00ffff}
+
+Images - i/path/to/image,width,Caption -
+
+{i/.misc/cat-meme.jpg,200,What a great meme}
+
+Videos - vwidth,height,/path/to/video
+{v640,480,Rick-Astley-Never-Gonna-Give-You-muted.mp4}

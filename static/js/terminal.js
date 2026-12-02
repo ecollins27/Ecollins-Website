@@ -17,13 +17,14 @@ function addButton(parentElement, content, path, color, num){
         }
         buttonElement.addEventListener("click", function(event){
             var text;
-            if (utils.isExecutable(path)){
+            if (utils.get(path.split("?")[0])["execute"]){
                 text = utils.getRelativePath(path.split("?")[0]);
             } else {
                 if (displayType == "" || displayType == 'cat' || displayType == 'man' || path == "home" || displayType == "") {
                     text = "cd " + utils.getRelativePath(directoryPath);
                 } else {
-                    text = displayType + " " + utils.getRelativePath(path.split("?")[0]);
+                    const edit = displayType.includes("-edit");
+                    text = displayType.split("-")[0] + " " + (edit? "-r ":"") + utils.getRelativePath(path.split("?")[0]);
                 }
             }
             var [delay, char_per_tick] = utils.calculateDelays(text.length);
@@ -49,7 +50,7 @@ function fillTextBox(element, text, delay, char_per_tick, index){
 function onComplete(){
 }
 
-function nextAnimation(num, input){
+async function nextAnimation(num, input){
     var element;
     var ghost;
     if (input){
@@ -69,11 +70,11 @@ function nextAnimation(num, input){
     } else {
         element = document.getElementById("output_" + num);
         ghost = document.getElementById("ghost_output_" + num);
-        const file_content = utils.get(ghost.textContent);
+        var file_content = utils.get(ghost.textContent);
         if (num < numLines && file_content != null && ghost.textContent != ""){
-            ghost.textContent = file_content["content"];
-            element.dataset.text += file_content["content"];
-            console.log("here");
+            file_content = await utils.getFileContent(ghost.textContent);
+            ghost.textContent = file_content;
+            element.dataset.text += file_content;
         }
     }
     var text = element.dataset.text;
@@ -91,7 +92,7 @@ function nextAnimation(num, input){
     setTimeout(type, 100, element, ghost, text, null, null, delay, char_per_tick, 0, num, input, pretty);
 }
 
-function type(element, ghost, text, current_color, current_size, delay, char_per_tick, index, num, input, pretty) {
+async function type(element, ghost, text, current_color, current_size, delay, char_per_tick, index, num, input, pretty) {
     if (index < text.length) {
         var color = current_color;
         var size = current_size;
@@ -156,7 +157,7 @@ function type(element, ghost, text, current_color, current_size, delay, char_per
                         ghost.innerHTML = ghost.innerHTML.replace('{o' + data.join(',') + "}", html);
                     }
                 } else if (elementType == 'f'){
-                    var html = utils.get(utils.filePath + "/" + data[0])["content"];
+                    var html = await utils.getFileContent(utils.filePath + "/" + data[0]);
                     element.insertAdjacentHTML("beforeend", html);
                     ghost.innerHTML += html;
                 }
@@ -177,14 +178,17 @@ function type(element, ghost, text, current_color, current_size, delay, char_per
     }
 }
 
-commands.terminal_form.addEventListener("submit", function(event) {
+commands.terminal_form.addEventListener("submit", async function(event) {
     event.preventDefault();
 
     const command = commands.terminal_input.value;
-    var animate = commands.executeCommand(command);
+    var animate = await commands.executeCommand(command);
     if (animate){
         nextAnimation(numLines - 1, false);
     }
 });
 
+if (utils.get(utils.filePath) == null){
+    utils.display404();
+}
 nextAnimation(0, true);

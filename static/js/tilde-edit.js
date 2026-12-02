@@ -1,13 +1,20 @@
 import * as utils from "./utils.js"
 
+var parentDirPath = content_path.split('/').slice(0, -1).join('/');
+var parentDirectory = utils.get(parentDirPath);
 const element = document.getElementById("text-box");
-const file = utils.get(content_path);
-element.textContent = file['content'];
+var file = utils.get(content_path);
+var isNew = file == null;
+if (!isNew){
+    element.textContent = await utils.getFileContent(content_path);
+} else {
+    element.textContent = "";
+}
 element.focus();
 
 document.getElementById("exit").addEventListener("click", function(event) {
     window.location = document.referrer;
-})
+});
 
 document.getElementById("terminal").addEventListener("click", function(event) {
     window.location = '/' + utils.filePath;
@@ -29,7 +36,24 @@ document.getElementById("cats").addEventListener("click", function(event) {
     window.location = "/pages/cats/cats.txt?display_type=nano";
 });
 
-window.addEventListener("beforeunload", function(event){
-    file['content'] = element.value;
+async function save(){
+    if (isNew){
+        const file_name = content_path.split('/').pop();
+        file = {"name": file_name, "is_dir": false, "read": true, "write": true, "execute": false, "pretty_render": false, "type": "text"};
+        parentDirectory["content"][file_name] = file;
+        isNew = false;
+    }
+    await utils.cacheFileContent(content_path, element.value);
     utils.cacheManifest();
+}
+
+element.addEventListener("keydown", async function(event){
+    if (event.ctrlKey && (event.key == 's' || event.key == 'S')){
+        event.preventDefault();
+        await save();
+    }
+});
+
+window.addEventListener("beforeunload", async function(event){
+    await save();
 });

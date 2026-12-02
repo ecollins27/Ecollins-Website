@@ -96,8 +96,13 @@ document.getElementById("cats").addEventListener("click", function(event) {
 
 var element = document.getElementById("content");
 
-element.focus();
-const file = utils.get(content_path);
-var text = file['content'];
-var [delay, char_per_tick] = utils.calculateDelays(text.length);
-setTimeout(fillContent, 100, element, text, null, null, delay, char_per_tick, 0, file['pretty_render']);
+if (content_path != "/pages/about/contact/contact.txt"){
+    const file = utils.get(content_path);
+    if (file == null){
+        utils.display404();
+    } else {
+        var text = await utils.getFileContent(content_path);
+        var [delay, char_per_tick] = utils.calculateDelays(text.length);
+        setTimeout(fillContent, 100, element, text, null, null, delay, char_per_tick, 0, file['pretty_render']);
+    }
+}

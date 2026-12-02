@@ -144,31 +144,33 @@
     </div>
 </body>
 <script>
-  const content = {{ content | tojson }};
-  const send_button = document.getElementById("send");
-  const name = document.getElementById("name");
-  const email = document.getElementById("email");
-  const website = document.getElementById("website");
-  const message = document.getElementById("message");
-  const return_message = document.getElementById("return");
-  send_button.addEventListener('click', function(event){
+    const content_path = "{{ file }}";
+</script>
+<script type="module">
+    import * as utils from "{{ url_for('static', filename='js/utils.js') }}"
+    const send_button = document.getElementById("send");
+    const name = document.getElementById("name");
+    const email = document.getElementById("email");
+    const website = document.getElementById("website");
+    const message = document.getElementById("message");
+    const return_message = document.getElementById("return");
+    send_button.addEventListener('click', function(event){
     event.preventDefault();
     const params = { name: name.value, email: email.value, website: website.value, message: message.value, start_time: "{{ start_time }}" };
     const query = new URLSearchParams(params).toString();
-    fetch("/api/contact?" + query).then( response => {
-      if (response.status == 200) {
-        return_message.style.color = "#00ff00";
-        return_message.textContent = "Message successfully sent";
-      } else {
-        return_message.style.color = "#ff0000";
-        response.json().then(data => {
-          console.log(data);
-          return_message.textContent = data["error"];
+        fetch("/api/contact?" + query).then( response => {
+            if (response.status == 200) {
+                return_message.style.color = "#00ff00";
+                return_message.textContent = "Message successfully sent";
+            } else {
+                return_message.style.color = "#ff0000";
+                response.json().then(data => {
+                    return_message.textContent = data["error"];
+                });
+            }
         });
-      }
     });
-  });
 </script>
 <script src="{{ url_for('static', filename='js/utils.js') }}" type="module"></script>
-<script src="{{ url_for('static', filename='js/nano.js') }}" type="module"></script>
+<script src="{{ url_for('static', filename='js/tilde.js') }}" type="module"></script>
 </html>

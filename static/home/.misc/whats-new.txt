@@ -1,0 +1,16 @@
+{c#ff0000,24}WHATS NEW{c#ff0000,24}
+
+This site is a personal project of mine and is constantly updated.
+
+Here you can read about the latest innovations in website technology!
+
+{c#ff00ff,18}12/1/26 - {c#ff00ff}{c#ffff00}Everything is now mutable!{c#ffff00,18}
+ - Every file now has read, write, and execute permissions, visible through "ls -l"
+ - Everything is now client side.  The client requests an initial file manifest from the server that is then cached locally.  From then on, the website pulls the file tree from this local manifest, allowing users to make changes without affecting server side.  The server side manifest can be re-requested with "reset -y".
+ - Nano and tilde can now function as actual text editors for editing not only existing files, but creating new ones as well
+ - cp, mv, rm, and mkdir have been implemented
+ - ls, cp, mv, and rm now perform regex matching instead of requiring a specific file.  Operations such as "cp * tmp/" are now possible.
+ - The set-render command was added, allowing users to write and render their own pages.
+ - Executables have been reworked and no longer require individual static Javascript files
+ - The "What's New" page was added
+ - As usual, various bug fixes

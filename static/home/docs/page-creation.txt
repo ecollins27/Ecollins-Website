@@ -1,0 +1,12 @@
+In addition to the normal file permissions, each text file holds a secret variable determining how it should be rendered when viewed from a text editor.
+
+This secret "pretty_render" variable is off by default for new text files, yet can be enabled, allowing a user to create a custom page.
+
+{c#00ff00,18}Creating a Custom Page{c#00ff00,18}
+To start, familiarize yourself with this website's custom {bpage language,/docs/page-language.txt?display_type=cat,#ff00ff}.
+
+Assets can be uploaded to anywhere via the "{c#ffff00}upload{c#ffff00}" command.
+
+To enable rendering, run "{c#ffff00}set-render /path/to/page.txt true{c#ffff00}".  Now, whenever you run cat or nano or tilde on the file, it will render as a proper page.
+
+However, a rendered page cannot be edited.  To edit a page with rendering enabled, either disable rendering with "{c#ffff00}set-render /path/to/page.txt false{c#ffff00}" or add the "-r" flag to nano or tilde.

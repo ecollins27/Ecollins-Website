@@ -9,6 +9,7 @@ import random
 import smtplib
 from email.mime.text import MIMEText
 import json
+import base64
 import filetype
 
 from flask import Flask, request, redirect, url_for, render_template, send_file, jsonify
@@ -16,6 +17,8 @@ from werkzeug.utils import send_from_directory
 
 app = Flask(__name__)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+VERSION = json.loads(open(f"{BASE_DIR}/static/manifest.json", "r").read())["version"]
+# VERSION = 0
 
 @dataclass
 class NanoContent:
@@ -62,10 +65,8 @@ def parseFile(filename: str):
         return f.read()
 
 last_message = {}
-pretty_extensions = ['.txt']
-text_extensions = [".txt", ".css", ".html", ".js", ".raw", ".py", ".wsgi"]
-text_display_types = ["cat", "nano", "man"]
-executable_extensions = [".bin", ".sh"]
+pretty_extensions = [".txt"]
+text_display_types = ["cat", "nano", "tilde", "man"]
 
 def getManifest(dir_path):
     manifest = {}
@@ -84,40 +85,28 @@ def getManifest(dir_path):
                 os.remove(f"{BASE_DIR}/{dir_path}/{file}")
                 continue
             content[file] = getManifest(f"{dir_path}/{file}")
-            if not content[file]['is_dir'] and not content[file]['execute'] and content[file]['type'] == 'text' and any([file.endswith(extension) for extension in pretty_extensions]) and not file.endswith(".raw"):
-                raw_name = f"{file}.raw"
-                content[raw_name] = content[file].copy()
-                content[raw_name]['name'] = raw_name
-                content[raw_name]['pretty_render'] = False
-                content[raw_name]['write'] = True
-                with open(f"{BASE_DIR}/{dir_path}/{raw_name}", "w") as f:
-                    f.write(content[raw_name]['content'])
-                os.chmod(f"{BASE_DIR}/{dir_path}/{raw_name}", 666)
     else:
         type = filetype.guess(f"{BASE_DIR}/{dir_path}")
         if type is None:
             manifest['type'] = 'text'
         else:
             manifest['type'] = type.mime.split('/')[0]
+            manifest['full_type'] = type.mime
         if manifest['type'] == 'text':
             with open(f"{BASE_DIR}/{dir_path}", 'r') as f:
                 content = f.read()
             manifest['pretty_render'] = any([dir_path.endswith(extension) for extension in pretty_extensions])
         else:
-            content = ''
+            with open(f"{BASE_DIR}/{dir_path}", 'rb') as f:
+                content = base64.b64encode(f.read()).decode("ascii")
     manifest['content'] = content
     return manifest
 
 manifest = getManifest("static/home")
-
-def get_from_manifest(path):
-    m = manifest
-    for p in path.split('/'):
-        if p:
-            m = m['content'][p]
-    return m
-
-
+manifest["version"] = VERSION
+if manifest != json.loads(open(f"{BASE_DIR}/static/manifest.json", "r").read()):
+    VERSION += 1
+    manifest["version"] = VERSION
 with open(f"{BASE_DIR}/static/manifest.json", 'w') as f:
     f.write(json.dumps(manifest))
 
@@ -150,10 +139,29 @@ def contact():
     send_email(f"Message from {name} - {email}", message)
     return "OK", 200
 
-@app.route("/api/download/<path:path>")
-def download_file(path):
-    full_path = f'{BASE_DIR}/static/home/{path}'
-    return send_file(full_path, as_attachment=True)
+@app.route("/api/version")
+def get_version():
+    return jsonify(VERSION), 200
+
+@app.route("/api/download")
+def download_file():
+    if not "file_name" in request.args or not "content" in request.args or not "text" in request.args:
+        return "BAD", 400
+    file_name = request.args["file_name"]
+    if not file_name:
+        return "BAD", 400
+    content = request.args["content"]
+    text = bool(request.args["text"])
+    full_path = f"{BASE_DIR}/tmp/{file_name}"
+    if text:
+        with open(full_path, "w") as f:
+            f.write(content)
+    else:
+        with open(full_path, "wn") as f:
+            f.write(base64.b64decode(content))
+    file = send_file(full_path, as_attachment=True)
+    os.remove(full_path)
+    return file
 
 @app.route("/api/high-score", methods=['GET'])
 def update_high_score():
@@ -193,22 +201,18 @@ def crash():
 def get_hosting():
     if not request.args.get("display_type") == 'cat':
         return get_page('pages/random-stuff/hosting/hosting.txt')
-    text = get_from_manifest('/pages/random-stuff/hosting/hosting.txt')['content']
-    fastfetch = get_from_manifest('/pages/random-stuff/hosting/fastfetch.txt')['content']
-    lines = [TerminalLine(input="cat hosting.txt", output=text.value, num=0, path='/pages/random-stuff/hosting')]
-    lines.append(TerminalLine(input="ssh root@ken fastfetch", output=fastfetch.value, num=1, path='/pages/random-stuff/hosting'))
+    lines = [{'input': "cat hosting.txt", 'output_path': '/pages/random-stuff/hosting/hosting.txt', 'num':0, 'path':"/pages/random-stuff/hosting", 'pretty_render': True}, {'input': "ssh root@ken fastfetch", 'output_path': '/pages/random-stuff/hosting/fastfetch.txt', 'num':1, 'path':"/pages/random-stuff/hosting", 'pretty_render': True}]
     return render_template('terminal.html', visits=get_visits(), path='/pages/random-stuff/hosting', lines=lines)
 
 @app.route("/pages/about/contact/contact.txt", methods=['GET'])
 def get_contact_page():
     path = '/pages/about/contact/contact.txt'
-    return render_template('contact.html', visits=get_visits(), file=path, content=get_from_manifest(path)['content'], start_time=str(datetime.now())), 200
+    return render_template('contact.html', visits=get_visits(), file=path, start_time=str(datetime.now())), 200
 
 def render_text_file(path, display_type, exit_code=200):
     path = '/' + path
     directory_path = '/'.join(path.split('/')[:-1])
     page = path.split("/")[-1]
-    print(display_type)
     if display_type == 'cat':
         lines = [{'input': f"cat {page}", 'output_path': path, 'num': 0, 'path': directory_path,'pretty_render': True}]
         return render_template('terminal.html', visits=get_visits(), path=directory_path,lines=lines), exit_code
@@ -231,7 +235,7 @@ def render_directory(path):
     path = '/' + path
     return render_template('terminal.html', visits=get_visits(), path=path, lines=[]), 200
 
-def render_executable(path):
+def render_executable(path, execution_type):
     name = path.split('/')[-1]
     if os.path.exists(f"{BASE_DIR}/high_scores/{name}.txt"):
         with open(f"{BASE_DIR}/high_scores/{name}.txt", 'r') as f:
@@ -242,15 +246,14 @@ def render_executable(path):
                 high_scores.append(int(s))
     else:
         high_scores = []
-    with open(f"{BASE_DIR}/static/home/{path}") as f:
-        return render_template('executable.html', js_file=f"{name}.js", high_scores=high_scores, description=f.read())
+    return render_template('executable.html', js_file=path, high_scores=high_scores)
 
 @app.route('/<path:path>', methods=['GET'])
 def get_page(path):
     if "display_type" in request.args:
         return render_text_file(path, request.args.get('display_type', default='cat'))
     elif "execution_type" in request.args:
-        return render_executable(path)
+        return render_executable(path, request.args.get('execution_type', default='js'))
     else:
         return render_directory(path)
 
@@ -267,10 +270,8 @@ if __name__ == '__main__':
         os.remove('visits.lock')
     except Exception as e:
         pass
+    print(f"Current version: {VERSION}")
     app.run(host='0.0.0.0', port=5000,debug=False)
 
 # TODO
-# Implement mkdir, mv, and cp
-# Implement upload
-# Decide how to tackle directory permissions
-# Fix executable execution
+# Fix cating things with images

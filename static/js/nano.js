@@ -101,7 +101,6 @@ element.addEventListener("keydown", function(event){
         window.location = document.referrer;
         return;
     } else if (event.ctrlKey && (event.key == 'k' || event.key == 'K')){
-        console.log("here");
         event.preventDefault();
         window.location = '/' + utils.filePath;
         return;
@@ -125,6 +124,10 @@ element.addEventListener("keydown", function(event){
 });
 element.focus();
 const file = utils.get(content_path);
-var text = file['content'];
-var [delay, char_per_tick] = utils.calculateDelays(text.length);
-setTimeout(fillContent, 100, element, text, null, null, delay, char_per_tick, 0, file['pretty_render']);
+if (file == null){
+    utils.display404();
+} else {
+    var text = await utils.getFileContent(content_path);
+    var [delay, char_per_tick] = utils.calculateDelays(text.length);
+    setTimeout(fillContent, 100, element, text, null, null, delay, char_per_tick, 0, file['pretty_render']);
+}
