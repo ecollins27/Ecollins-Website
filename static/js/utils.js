@@ -101,9 +101,13 @@ export async function getManifest(path){
 }
 
 export function clearDatabase(){
-    const tx = db.transaction("files", "readwrite");
-    const store = tx.objectStore("files");
-    return requestToPromise(store.clear());
+    try {
+        const tx = db.transaction("files", "readwrite");
+        const store = tx.objectStore("files");
+        return requestToPromise(store.clear());
+    } catch (error){
+        return new Promise();
+    }
 }
 
 export function getFileContent(path){
