@@ -24,7 +24,8 @@ function addButton(parentElement, content, path, color, num){
                     text = "cd " + utils.getRelativePath(directoryPath);
                 } else {
                     const edit = displayType.includes("-edit");
-                    text = displayType.split("-")[0] + " " + (edit? "-r ":"") + utils.getRelativePath(path.split("?")[0]);
+                    text = edit? displayType.split("-")[0]:displayType;
+                    text += " " + (edit? "-r ":"") + utils.getRelativePath(path.split("?")[0]);
                 }
             }
             var [delay, char_per_tick] = utils.calculateDelays(text.length);
