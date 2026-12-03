@@ -260,6 +260,14 @@ def get_home():
     increment_counter()
     return render_template('terminal.html', visits=get_visits(), path='/', lines=lines), 200
 
+@app.after_request
+def configure_cache(response):
+    if request.path.endswith((".js", ".css")):
+        response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+        response.headers.pop("Expires", None)
+
+    return response
+
 # Favicon generated with https://text-to-svg.com/ and https://boxy-svg.com/
 if __name__ == '__main__':
     try:

@@ -1,4 +1,13 @@
-const db = await requestToPromise(indexedDB.open("filesystem", 1));
+const db_request = indexedDB.open("filesystem", 1);
+db_request.onupgradeneeded = (event) => {
+    const db = event.target.result;
+
+    if (!db.objectStoreNames.contains("files")) {
+        db.createObjectStore("files");
+    }
+};
+const db = await requestToPromise(db_request);
+console.log(await indexedDB.databases());
 const animationLength = 1000;
 export const manifest = await getManifest("/static/manifest.json");
 cacheManifest();
@@ -114,7 +123,7 @@ export function clearDatabase(){
         const store = tx.objectStore("files");
         return requestToPromise(store.clear());
     } catch (error){
-        return new Promise();
+        return new Promise(() => {return 1;});
     }
 }
 
