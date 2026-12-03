@@ -72,12 +72,7 @@ async function mergeManifests(path, oldManifest, newManifest){
     for (const [key, value] of Object.entries(newManifest["content"])){
         if (!value["is_dir"]){
             oldManifest["content"][key] = structuredClone(value);
-            const response = await fetch("/static/home" + path + "/" + key);
-            if (value["type"] == "text"){
-                await cacheFileContent("/" + path + "/" + key, await response.text());
-            } else {
-                await cacheFileContent("/" + path + "/" + key, new Blob([await response.bytes()], {type: value["full_type"]}))
-            }
+            await removeFileContent(path + "/" + key);
         } else {
             if (!Object.hasOwn(oldManifest["content"], key) || !oldManifest["content"][key]["is_dir"]){
                 oldManifest["content"][key] = structuredClone(value);
@@ -98,7 +93,6 @@ export async function getManifest(path){
         text = await response.text();
         json = JSON.parse(text);
         await clearDatabase();
-        await addManifestToDatabase("", json);
     } else {
         const latestVersion = await (await fetch("/api/version")).json();
         json = JSON.parse(text);
@@ -127,11 +121,24 @@ export function clearDatabase(){
     }
 }
 
-export function getFileContent(path){
+export async function getFileContent(path){
     path = getAbsolutePath("/" + path);
     const tx = db.transaction("files", "readonly");
     const store = tx.objectStore("files");
-    return requestToPromise(store.get(path));
+    const file = get(path);
+    if ((await requestToPromise(store.count(path))) <= 0){
+        const response = await fetch("/static/home/" + path);
+        var content;
+        if (file["type"] == "text"){
+            content = await response.text();
+        } else {
+            content = new Blob([await response.bytes()], {type: json["full_type"]});
+        }
+        await cacheFileContent(path, content);
+        return content;
+    } else {
+        return await requestToPromise(store.get(path));
+    }
 }
 
 export function cacheFileContent(path, content){
