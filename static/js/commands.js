@@ -329,8 +329,7 @@ async function executeDownload(commandSplit){
             if (file["type"] == "text"){
                 blob = new Blob([raw_content], {type: "text/plain"});
             } else {
-                const bytes = Uint8Array.fromBase64(raw_content);
-                blob = new Blob([bytes], {type: file["full_type"]})
+                blob = raw_content;
             }
             const url = URL.createObjectURL(blob);
             const a = document.createElement("a");
@@ -370,7 +369,7 @@ async function executeUpload(commandSplit){
         } else {
             const buffer = await file.arrayBuffer();
             const bytes = new Uint8Array(buffer);
-            content = bytes.toBase64();
+            content = new Blob([bytes], {type: packet["full_type"]});
         }
         console.log(typeof content);
         parentDir["content"][file.name] = packet;

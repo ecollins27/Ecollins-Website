@@ -46,8 +46,12 @@ export function onMobile(){
 
 async function addManifestToDatabase(path, json){
     if (!json["is_dir"]){
-        await cacheFileContent(path, json["content"]);
-        delete json["content"];
+        const response = await fetch("/static/home" + path);
+        if (json["type"] == "text"){
+            await cacheFileContent(path, await response.text());
+        } else {
+            await cacheFileContent(path, new Blob([await response.bytes()], {type: json["full_type"]}));
+        }
         return;
     }
     for (const [key, value] of Object.entries(json["content"])){
@@ -59,8 +63,12 @@ async function mergeManifests(path, oldManifest, newManifest){
     for (const [key, value] of Object.entries(newManifest["content"])){
         if (!value["is_dir"]){
             oldManifest["content"][key] = structuredClone(value);
-            await cacheFileContent("/" + path + "/" + key, value["content"]);
-            delete oldManifest["content"][key]["content"];
+            const response = await fetch("/static/home" + path + "/" + key);
+            if (value["type"] == "text"){
+                await cacheFileContent("/" + path + "/" + key, await response.text());
+            } else {
+                await cacheFileContent("/" + path + "/" + key, new Blob([await response.bytes()], {type: value["full_type"]}))
+            }
         } else {
             if (!Object.hasOwn(oldManifest["content"], key) || !oldManifest["content"][key]["is_dir"]){
                 oldManifest["content"][key] = structuredClone(value);

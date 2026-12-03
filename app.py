@@ -18,7 +18,7 @@ from werkzeug.utils import send_from_directory
 app = Flask(__name__)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 VERSION = json.loads(open(f"{BASE_DIR}/static/manifest.json", "r").read())["version"]
-# VERSION = 0
+INCREMENT_VERSION = False
 
 @dataclass
 class NanoContent:
@@ -86,6 +86,7 @@ def getManifest(dir_path):
                 continue
             content[file] = getManifest(f"{dir_path}/{file}")
     else:
+        content = ''
         type = filetype.guess(f"{BASE_DIR}/{dir_path}")
         if type is None:
             manifest['type'] = 'text'
@@ -93,18 +94,13 @@ def getManifest(dir_path):
             manifest['type'] = type.mime.split('/')[0]
             manifest['full_type'] = type.mime
         if manifest['type'] == 'text':
-            with open(f"{BASE_DIR}/{dir_path}", 'r') as f:
-                content = f.read()
             manifest['pretty_render'] = any([dir_path.endswith(extension) for extension in pretty_extensions])
-        else:
-            with open(f"{BASE_DIR}/{dir_path}", 'rb') as f:
-                content = base64.b64encode(f.read()).decode("ascii")
     manifest['content'] = content
     return manifest
 
 manifest = getManifest("static/home")
 manifest["version"] = VERSION
-if manifest != json.loads(open(f"{BASE_DIR}/static/manifest.json", "r").read()):
+if INCREMENT_VERSION or manifest != json.loads(open(f"{BASE_DIR}/static/manifest.json", "r").read()):
     VERSION += 1
     manifest["version"] = VERSION
 with open(f"{BASE_DIR}/static/manifest.json", 'w') as f:
