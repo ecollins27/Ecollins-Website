@@ -18,4 +18,4 @@ Images - i/path/to/image,width,Caption -
 {i/.misc/cat-meme.jpg,200,What a great meme}
 
 Videos - vwidth,height,/path/to/video
-{v640,480,Rick-Astley-Never-Gonna-Give-You-muted.mp4}
+{v640,480,/.misc/Rick-Astley-Never-Gonna-Give-You-muted.mp4}
