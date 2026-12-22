@@ -1,0 +1,64 @@
+const print = Module["print"];
+const printErr = Module["printErr"];
+const postRun = Module["postRun"];
+const utils = Module["utils"];
+const arguments = Module["arguments"];
+const stdinFun = Module["stdin"];
+var stdin = "";
+for (let c = stdinFun(); c != null; c = stdinFun()){
+    stdin += String.fromCharCode(c);
+}
+
+var match_regex = null;
+var file_regex = null;
+var case_insensitive = false;
+var count = false;
+for (const el of arguments){
+    if (el.startsWith("-")){
+        case_insensitive = case_insensitive || el.includes("i");
+        count = count || el.includes("c");
+    } else if (match_regex == null){
+        match_regex = el;
+    } else {
+        file_regex = "/" + utils.getAbsolutePath(el);
+    }
+}
+if (match_regex == null){
+    printErr("No regex specified");
+    postRun();
+    return;
+}
+var matches = [];
+if (file_regex != null){
+    stdin = "";
+    const matches = utils.getMatches(file_regex);
+    for (const match of matches){
+        if (match["type"] != "text"){
+            printErr(match["name"] + "is not a text file");
+        } else if (!match["write"]){
+            printErr("Cannot read protected file " + match["name"]);
+        } else {
+            stdin += await utils.getFileContent(match["name"]);
+        }
+    }
+}
+if (case_insensitive){
+    match_regex = match_regex.toLowerCase();
+    stdin = stdin.toLowerCase();
+}
+match_regex = new RegExp(match_regex.replaceAll("*", "[^/]*").replaceAll("?", "[^/]"), "");
+var commandOutput = "";
+var num = 0;
+for (const line of stdin.split("\n")){
+    if (match_regex.test(line)){
+        if (count){
+            num++;
+        } else {
+            print(line);
+        }
+    }
+}
+if (count){
+    print(num);
+}
+postRun();

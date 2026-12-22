@@ -1,0 +1,30 @@
+const print = Module["print"];
+const printErr = Module["printErr"];
+const postRun = Module["postRun"];
+const utils = Module["utils"];
+const arguments = Module["arguments"];
+
+if (arguments.length < 2){
+    printErr("set-render requires exactly 2 arguments");
+    postRun();
+    return;
+}
+const absolutePath = utils.getAbsolutePath(arguments[0]);
+const set_value = arguments[1].trim().toLowerCase();
+const file = utils.get(absolutePath);
+if (file == null || file["is_dir"]){
+    printErr("/" + absolutePath + " does not exist or is a directory");
+    postRun();
+    return;
+} else if (file["type"] != "text"){
+    printErr("/" + absolutePath + " is not a text file");
+    postRun();
+    return;
+} else if (!(set_value === "true" || set_value === "false")){
+    printErr("Invalid render value \"" + set_value + "\".  Value must be a boolean.");
+    postRun();
+    return;
+}
+file["pretty_render"] = set_value === "true";
+utils.cacheManifest();
+postRun();

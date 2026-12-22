@@ -1,0 +1,79 @@
+const print = Module["print"];
+const printErr = Module["printErr"];
+const postRun = Module["postRun"];
+const utils = Module["utils"];
+const arguments = Module["arguments"];
+
+async function recursiveRemove(path, file, verbose){
+    var canDel = true;
+    for (const [key, value] of Object.entries(file["content"])){
+        if (value["is_dir"]){
+            const subDel = await recursiveRemove(path + "/" + key, value, verbose);
+            canDel = canDel && subDel;
+            if (!subDel){
+                continue;
+            }
+        }
+        if (!value["write"]){
+            printErr("Cannot delete write protected file \"" + path + "/" + key + "\"");
+            canDel = false;
+        } else {
+            delete file["content"][key];
+            await utils.removeFileContent(path + "/" + key);
+            if (verbose){
+                print("Removed " + path + "/" + key + "\n");
+            }
+        }
+    }
+    return canDel;
+}
+
+var r = false, v = false;
+var regex = null;
+for (let i = 0; i < arguments.length; i++){
+    if (arguments[i].startsWith("-")){
+        r = r || arguments[i].includes("r");
+        v = v || arguments[i].includes("v");
+    } else {
+        regex = "/" + utils.getAbsolutePath(arguments[i]);
+    }
+}
+if (regex == null){
+    printErr("At least one file or directory must be specified");
+    postRun();
+    return;
+}
+const matches = utils.getMatches(regex);
+var file_name;
+var parentDir;
+for (const file of matches){
+    if (!file["write"]){
+        printErr("Cannot delete write protected file \"" + file["name"] + "\"");
+        continue;
+    }
+    if (file["is_dir"]){
+        if (!r){
+            printErr("Cannot delete directory \"" + file["name"] + "\"");
+        } else {
+            const canDel = await recursiveRemove(file["name"], file, v);
+            if (canDel){
+                file_name = file["name"].split("/").pop();
+                parentDir = utils.get("/" + file["name"].split("/").slice(0, -1).join("/"));
+                delete parentDir["content"][file_name];
+                if (v){
+                    print("Removed " + (file["name"] == ""? "/":file["name"]));
+                }
+            }
+        }
+    } else {
+        file_name = file["name"].split("/").pop();
+        parentDir = utils.get("/" + file["name"].split("/").slice(0, -1).join("/"));
+        delete parentDir["content"][file_name];
+        await utils.removeFileContent(file["name"]);
+        if (v){
+            print("Removed " + file["name"]);
+        }
+    }
+}
+utils.cacheManifest();
+postRun();

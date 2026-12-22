@@ -1,0 +1,42 @@
+const print = Module["print"];
+const printErr = Module["printErr"];
+const postRun = Module["postRun"];
+const utils = Module["utils"];
+const arguments = Module["arguments"];
+
+var commandOutput;
+if (arguments.length != 1){
+    printErr("command download requires exactly 1 argument");
+    postRun();
+    return;
+}
+var absolutePath = utils.getAbsolutePath(arguments[0]);
+var file = utils.get(absolutePath);
+if (file == null){
+    printErr("File " + absolutePath + " does not exist");
+    postRun();
+    return;
+} else if (file["is_dir"]){
+    printErr("/" + absolutePath + " is not a file");
+    postRun();
+    return;
+} else {
+    const filename = absolutePath.split("/").pop();
+    var blob;
+    const raw_content = await utils.getFileContent(absolutePath);
+    if (file["type"] == "text"){
+        blob = new Blob([raw_content], {type: "text/plain"});
+    } else {
+        blob = raw_content;
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+
+    URL.revokeObjectURL(url);
+    commandOutput = "File /" + absolutePath + " successfully downloaded";
+}
+print(commandOutput);
+postRun();

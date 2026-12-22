@@ -1,0 +1,48 @@
+const print = Module["print"];
+const printErr = Module["printErr"];
+const postRun = Module["postRun"];
+const utils = Module["utils"];
+const arguments = Module["arguments"];
+
+var commandOutput;
+var path = utils.filePath;
+var raw = false;
+var absolutePath = null;
+for (let i = 0; i < arguments.length; i++){
+    if (arguments[i].startsWith("-")){
+        raw = raw || arguments[i].includes("r");
+    } else {
+        absolutePath = utils.getAbsolutePath(arguments[i]);
+    }
+}
+if (absolutePath == null){
+    printErr("No file specified");
+    postRun();
+    return;
+}
+const file = utils.get(absolutePath);
+if (file == null){
+    window.location = "/" + absolutePath + "?display_type=nano-edit";
+    postRun();
+    return;
+} else if (file["is_dir"]){
+    printErr(absolutePath + " is not a file", path, false);
+    postRun();
+    return;
+}
+if (file["type"] != "text"){
+    printErr("File /" + absolutePath + " is not a text file");
+    postRun();
+    return;
+} else if (!file["read"]){
+    printErr("User does not have read permissions for /" + absolutePath);
+    postRun();
+    return;
+}
+var directory = absolutePath.split('/').pop();
+if (!raw && (!file["write"] || file["pretty_render"])){
+    window.location = "/" + absolutePath + "?display_type=nano";
+} else {
+    window.location = "/" + absolutePath + "?display_type=nano-edit";
+}
+postRun();

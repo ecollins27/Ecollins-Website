@@ -1,0 +1,41 @@
+const print = Module["print"];
+const printErr = Module["printErr"];
+const postRun = Module["postRun"];
+const utils = Module["utils"];
+const arguments = Module["arguments"];
+
+var done = null;
+const fileInput = document.getElementById("upload");
+var commandOutput = "";
+fileInput.click();
+const listener = new Promise((resolve) => {
+    fileInput.addEventListener('change', (event) => resolve(event), { once: true });
+});
+const event = await listener;
+const parentDir = utils.get("/" + utils.filePath);
+for (const file of event.target.files){
+    const filePath = "/" + utils.getAbsolutePath("/" + utils.filePath + "/" + file.name);
+    if (Object.hasOwn(parentDir["content"], file.name)){
+        commandOutput += filePath + " already exists\n";
+        continue;
+    }
+    const packet = {"name": file.name, "read": true, "write": true, "execute": false, "is_dir": false, "type": file.type.split("/")[0], "full_type": file.type, "pretty_render": false};
+    console.log(packet);
+    var content;
+    if (packet["type"] == "text"){
+        content = await file.text();
+    } else {
+        const buffer = await file.arrayBuffer();
+        const bytes = new Uint8Array(buffer);
+        content = new Blob([bytes], {type: packet["full_type"]});
+    }
+    parentDir["content"][file.name] = packet;
+    await utils.cacheFileContent(filePath, content);
+    utils.cacheManifest();
+    commandOutput += filePath + " successfully uploaded\n";
+}
+if (commandOutput[commandOutput.length - 1] == '\n'){
+    commandOutput = commandOutput.substring(0, commandOutput.length - 1);
+}
+print(commandOutput);
+postRun();

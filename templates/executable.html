@@ -25,12 +25,30 @@
     import * as utils from "{{ url_for('static', filename='js/utils.js') }}"
     const highScores = {{ high_scores }};
     const js_path = "{{ js_file }}";
+    const wasm_path = js_path.split("/").slice(0, -1).join("/") + "/sample_exec.wasm";
     const file = utils.get(js_path);
     if (file == null){
         utils.display404();
     } else {
         const content = await utils.getFileContent(js_path);
-        eval(content);
+        var stdout = "";
+        var stderr = "";
+        let finish;
+        const completed = new Promise(resolve => {
+            finish = resolve;
+        });
+        const wasm = await (await utils.getFileContent(wasm_path)).bytes();
+        const module = {
+            print: (text) => {stdout += text;},
+            printErr: (text) => {stderr += text;},
+            postRun: () => finish(),
+            wasmBinary: wasm
+        };
+        const code = new Function("Module", content);
+        const ret = code(module);
+        await completed;
+        console.log("STDOUT: " + stdout);
+        console.log("STDERR: " + stderr);
     }
 </script>
 <script src="{{ url_for('static', filename='js/utils.js') }}" type="module"></script>

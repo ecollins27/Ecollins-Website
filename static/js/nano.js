@@ -17,7 +17,7 @@ function addButton(parentElement, content, path, color, num){
     return html;
 }
 
-function fillContent(element, text, current_color, current_size, delay, char_per_tick, index, pretty){
+async function fillContent(element, text, current_color, current_size, delay, char_per_tick, index, pretty){
     if (index < text.length) {
         var color = current_color;
         var size = current_size;
@@ -34,9 +34,9 @@ function fillContent(element, text, current_color, current_size, delay, char_per
                 if (elementType == 'b'){
                     addButton(element, data[0], data[1], data[2], 0);
                 } else if (elementType == 'i'){
-                    utils.addImage(element, data[0], data[1], data.slice(2).join(','));
+                    await utils.addImage(element, data[0], data[1], data.slice(2).join(','));
                 } else if (elementType == 'v'){
-                    utils.addVideo(element, data[0], data[1], data[2]);
+                    await utils.addVideo(element, data[0], data[1], data[2]);
                 } else if (elementType == 'c'){
                     if (data[0] == color){
                         color = null;

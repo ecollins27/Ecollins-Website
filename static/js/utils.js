@@ -1,15 +1,13 @@
 const db_request = indexedDB.open("filesystem", 1);
 db_request.onupgradeneeded = (event) => {
     const db = event.target.result;
-
     if (!db.objectStoreNames.contains("files")) {
         db.createObjectStore("files");
     }
 };
 const db = await requestToPromise(db_request);
-console.log(await indexedDB.databases());
 const animationLength = 1000;
-export const manifest = await getManifest("/static/manifest.json");
+export var manifest = await getManifest();
 cacheManifest();
 export var filePath = window.location.pathname.substring(1);
 
@@ -25,7 +23,6 @@ window.addEventListener("pageshow", (event) => {
 
 export function display404(){
     const displayTypes = ["man", "nano", "cat", "tilde"];
-    console.log(Math.trunc(displayTypes.length * Math.random()));
     const displayType = displayTypes[Math.trunc(displayTypes.length * Math.random())];
     window.location = "/.misc/404.txt?display_type=" + displayType;
 }
@@ -82,7 +79,7 @@ async function mergeManifests(path, oldManifest, newManifest){
     }
 }
 
-export async function getManifest(path){
+export async function getManifest(){
     var text = localStorage.getItem("manifest");
     var json;
     if (text == null){
@@ -132,7 +129,7 @@ export async function getFileContent(path){
         if (file["type"] == "text"){
             content = await response.text();
         } else {
-            content = new Blob([await response.bytes()], {type: json["full_type"]});
+            content = new Blob([await response.bytes()], {type: file["full_type"]});
         }
         await cacheFileContent(path, content);
         return content;
@@ -159,9 +156,11 @@ export function cacheManifest(){
     localStorage.setItem("manifest", JSON.stringify(manifest));
 }
 
-export function addImage(parentElement, src, height, caption){
+export async function addImage(parentElement, src, height, caption){
     var absoluteSrc = getAbsolutePath(src);
-    var html = "<span class=\"image_wrapper\">\n<img class=\"ghost\" src=\"/static/home/" + absoluteSrc + "\" height=" + height + "px>\n<div id=\"" + src + "\" class=\"img_container\">\n<img src=\"/static/home/" + absoluteSrc + "\" height=" + height + "px>\n</div>\n<span class=\"image_caption\">" + caption + "</span></span>";
+    const imageContents = await getFileContent(absoluteSrc);
+    const imageURL = URL.createObjectURL(imageContents);
+    var html = "<span class=\"image_wrapper\">\n<img class=\"ghost\" src=\"" + imageURL + "\" height=" + height + "px>\n<div id=\"" + src + "\" class=\"img_container\">\n<img src=\"" + imageURL + "\" height=" + height + "px>\n</div>\n<span class=\"image_caption\">" + caption + "</span></span>";
     parentElement.insertAdjacentHTML("beforeend", html);
     var imageElement = document.getElementById(src);
     var styleSheet = window.document.styleSheets[0];
@@ -270,9 +269,11 @@ export function addListOption(parentElement, headerId, content, path, color, num
     return "<span class=\"list-option\" id=\"ghost_" + id + "\" data-text=\"" + headerId + "\" style=\"left:" + (rect.left - parentRect.left) + "px\">└─" + ghostHtml + "</span>";
 }
 
-export function addVideo(parentElement, width, height, src){
+export async function addVideo(parentElement, width, height, src){
     var absoluteSrc = getAbsolutePath(src);
-    var html = "<video width=\"" + width + "\" height=\"" + height + "\" autoplay><source src=\"/static/home/" + absoluteSrc + "\" type=\"video/" + src.split(".").pop() + "\"></video>";
+    const videoContents = await getFileContent(absoluteSrc);
+    const videoURL = URL.createObjectURL(videoContents);
+    var html = "<video width=\"" + width + "\" height=\"" + height + "\" autoplay><source src=\"" + videoURL + "\" type=\"video/" + src.split(".").pop() + "\"></video>";
     parentElement.insertAdjacentHTML("beforeend", html);
     var ghost = "<img width=\"" + width + "\" height=\"" + height + "\">";
     return ghost;

@@ -17,7 +17,7 @@ function addButton(parentElement, content, path, color, num){
         }
         buttonElement.addEventListener("click", function(event){
             var text;
-            if (utils.get(path.split("?")[0])["execute"]){
+            if (utils.get(path.split("?")[0])["execute"] && displayType == ""){
                 text = utils.getRelativePath(path.split("?")[0]);
             } else {
                 if (displayType == "" || displayType == 'cat' || displayType == 'man' || path == "home" || displayType == "") {
@@ -114,12 +114,12 @@ async function type(element, ghost, text, current_color, current_size, delay, ch
                         ghost.innerHTML = ghost.innerHTML.replace('{b' + data.join(',') + "}", html);
                     }
                 } else if (elementType == 'i'){
-                    var html = utils.addImage(element, data[0], data[1], data.slice(2).join(','));
+                    var html = await utils.addImage(element, data[0], data[1], data.slice(2).join(','));
                     if (ghost != null){
                         ghost.innerHTML = ghost.innerHTML.replace('{i' + data.join(',') + "}", html);
                     }
                 } else if (elementType == 'v'){
-                    var html = utils.addVideo(element, data[0], data[1], data[2]);
+                    var html = await utils.addVideo(element, data[0], data[1], data[2]);
                     if (ghost != null){
                         ghost.innerHTML = ghost.innerHTML.replace('{v' + data.join(',') + "}", html);
                     }
@@ -183,7 +183,7 @@ commands.terminal_form.addEventListener("submit", async function(event) {
     event.preventDefault();
 
     const command = commands.terminal_input.value;
-    var animate = await commands.executeCommand(command);
+    var animate = await commands.executeCommand(command, "");
     if (animate){
         nextAnimation(numLines - 1, false);
     }

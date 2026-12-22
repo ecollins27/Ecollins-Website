@@ -1,0 +1,9 @@
+const print = Module["print"];
+const printErr = Module["printErr"];
+const postRun = Module["postRun"];
+const utils = Module["utils"];
+const arguments = Module["arguments"];
+
+const content = await utils.getFileContent("/home.txt");
+print(content);
+postRun();

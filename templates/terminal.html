@@ -38,6 +38,13 @@
     var numLines = lines.length;
     const visits = {{visits}}
 </script>
+<script type="importmap">
+    {
+        "imports": {
+            "@bjorn3/browser_wasi_shim": "/static/node_modules/@bjorn3/browser_wasi_shim/dist/index.js"
+        }
+    }
+</script>
 <script src="{{ url_for('static', filename='js/utils.js') }}" type="module"></script>
 <script src="{{ url_for('static', filename='js/commands.js') }}" type="module"></script>
 <script src="{{ url_for('static', filename='js/terminal.js') }}" type="module"></script>

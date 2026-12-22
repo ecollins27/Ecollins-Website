@@ -1,0 +1,29 @@
+const print = Module["print"];
+const printErr = Module["printErr"];
+const postRun = Module["postRun"];
+const utils = Module["utils"];
+const arguments = Module["arguments"];
+
+if (arguments.length != 1){
+   printErr("mkdir requires exactly one parameter");
+   postRun();
+   return;
+}
+const dirLocation = utils.getAbsolutePath(arguments[0]);
+console.log(utils.get(dirLocation));
+if (utils.get(dirLocation) != null){
+    printErr("/" + dirLocation + " already exists");
+    postRun();
+    return;
+}
+const dirName = dirLocation.split("/").pop();
+const parentDir = utils.get("/" + dirLocation.split("/").slice(0, -1).join("/"));
+if (!parentDir["write"]){
+    printErr("Cannot make directory in write protected directory");
+    postRun();
+    return;
+}
+var dir_file = {"name": dirName, "is_dir": true, "read": true, "write": true, "execute": true, "content": {}};
+parentDir["content"][dirName] = dir_file;
+utils.cacheManifest();
+postRun();

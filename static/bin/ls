@@ -1,0 +1,95 @@
+const print = Module["print"];
+const printErr = Module["printErr"];
+const postRun = Module["postRun"];
+const utils = Module["utils"];
+const arguments = Module["arguments"];
+
+var commandOutput = "";
+var path = utils.filePath;
+var verbose = false;
+var regex = null;
+var absolute = false;
+for (let i = 0; i < arguments.length; i++){
+    if (arguments[i] == '-l'){
+        verbose = true;
+    } else {
+        absolute = arguments[i].startsWith("/");
+        regex = "/" + utils.getAbsolutePath(arguments[i]);
+    }
+}
+var matches;
+if (regex == null){
+    matches = [utils.get(path)];
+    if (matches[0] == null){
+        postRun();
+        return;
+    }
+} else {
+    matches = utils.getMatches(regex);
+}
+if (matches.length <= 0){
+    printErr("No directory or file matching " + regex + " exists");
+    postRun();
+    return;
+}
+var dirs = [];
+var file_name;
+for (const file of matches){
+    if (file["is_dir"]){
+        dirs.push(file);
+        continue;
+    } else {
+        if (verbose){
+            commandOutput += "-" + (file["read"]? "r":"-") + (file["write"]? "w":"-") + (file["execute"]? "x":"-");
+            commandOutput += " root ";
+        }
+        file_name = absolute? file["name"]:utils.getRelativePath(file["name"]);
+        if (file["execute"]){
+            commandOutput += "{c#00ff00}" + file_name + "{c#00ff00}";
+        } else {
+            commandOutput += file_name;
+        }
+        commandOutput += verbose? "\n":"  ";
+    }
+}
+if (dirs.length <= 0){
+    print(commandOutput);
+    postRun();
+    return;
+}
+if (commandOutput.length > 0){
+    commandOutput += verbose? "\n":"\n\n";
+}
+for (const file of dirs){
+    if (dirs.length > 1){
+        file_name = absolute? file["name"]:utils.getRelativePath(file["name"]);
+        if (file_name.length <= 0){
+            file_name = ".";
+        }
+        commandOutput += file_name + ":\n";
+    }
+    for (const [key, value] of Object.entries(file["content"])){
+        if (verbose){
+            commandOutput += (value["is_dir"]? "d":"-") + (value["read"]? "r":"-") + (value["write"]? "w":"-") + (value["execute"]? "x":"-");
+            commandOutput += " root ";
+        }
+        if (value["is_dir"]){
+            commandOutput += "{c#0398fc}";
+        } else if (value['execute']){
+            commandOutput += "{c#00ff00}";
+        }
+        commandOutput += key;
+        if (value["is_dir"]){
+            commandOutput += "{c#0398fc}";
+        } else if (value['execute']){
+            commandOutput += "{c#00ff00}";
+        }
+        commandOutput += verbose? "\n":"  ";
+    }
+    commandOutput += "\n\n";
+}
+while (commandOutput.length > 0 && commandOutput[commandOutput.length - 1] == '\n'){
+    commandOutput = commandOutput.substring(0, commandOutput.length - 1);
+}
+print(commandOutput);
+postRun();

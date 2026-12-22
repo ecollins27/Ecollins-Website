@@ -1,0 +1,35 @@
+const print = Module["print"];
+const printErr = Module["printErr"];
+const postRun = Module["postRun"];
+const utils = Module["utils"];
+const arguments = Module["arguments"];
+
+var path = utils.filePath;
+if (arguments.length != 1){
+    printErr("command cat requires exactly 1 argument");
+    postRun();
+    return;
+}
+var absolutePath = utils.getAbsolutePath(arguments[0]);
+if (!utils.isValid(absolutePath)) {
+    printErr("File /" + absolutePath + " does not exist");
+    postRun();
+    return;
+}
+const file = utils.get(absolutePath);
+if (file["type"] != "text"){
+    printErr("File /" + absolutePath + " is not a text file");
+    postRun();
+    return;
+}
+if (!file["read"]){
+    printErr("User does not have read permissions for /" + absolutePath);
+    postRun();
+    return;
+}
+const content = await utils.getFileContent(absolutePath);
+const text = file["pretty_render"] + "-" + content;
+const div = document.createElement("div");
+div.textContent = text;
+print(div.innerHTML);
+postRun();

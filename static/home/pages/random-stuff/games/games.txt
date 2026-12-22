@@ -5,10 +5,10 @@ I will occasionally make small ASCII games in Javascript.  Nothing major, just a
 I maintain a leaderboard of high scores for each game.  See if you can beat the top score!
 
 
-{bSnake,snake,#ff0000} - Use W,A,S,D to control the snake and eat apples.  Don't run into yourself or the walls!
+{bSnake,snake?execution_type=js,#ff0000} - Use W,A,S,D to control the snake and eat apples.  Don't run into yourself or the walls!
 
-{bTetris,tetris,#00ffff} - It's Tetris
+{bTetris,tetris?execution_type=js,#00ffff} - It's Tetris
 
-{bMaze,maze,#00ff00} - Navigate the randomly generated maze from the top left to bottom right in as little time as possible.
+{bMaze,maze?execution_type=js,#00ff00} - Navigate the randomly generated maze from the top left to bottom right in as little time as possible.
 
-{bPong,pong,#ff00ff} - Play pong against a bot.  See how long you can last!
+{bPong,pong?execution_type=js,#ff00ff} - Play pong against a bot.  See how long you can last!

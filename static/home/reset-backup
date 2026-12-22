@@ -1,0 +1,26 @@
+const print = Module["print"];
+const printErr = Module["printErr"];
+const postRun = Module["postRun"];
+const utils = Module["utils"];
+const arguments = Module["arguments"];
+
+var path = utils.filePath;
+var confirmed = false;
+for (let i = 0; i < arguments.length; i++){
+    if (arguments[i] == "-y"){
+        confirmed = true;
+        break;
+    }
+}
+if (confirmed){
+    localStorage.clear();
+    await utils.clearDatabase();
+    utils.manifest = await utils.getManifest();
+    if (utils.get(utils.filePath) == null){
+        window.location = "/";
+    }
+    print("Directory tree successfully reset");
+} else {
+    print("To confirm reset, run \"reset -y\"");
+}
+postRun();

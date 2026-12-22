@@ -1,0 +1,84 @@
+const print = Module["print"];
+const printErr = Module["printErr"];
+const postRun = Module["postRun"];
+const utils = Module["utils"];
+const arguments = Module["arguments"];
+
+var commandOutput = "";
+var r = false, v = false;
+var regex = null;
+var destinationPath = null;
+for (let i = 0; i < arguments.length; i++){
+    if (arguments[i].startsWith("-")){
+        r = r || arguments[i].includes("r");
+        v = v || arguments[i].includes("v");
+    } else if (regex == null){
+        regex = "/" + utils.getAbsolutePath(arguments[i]);
+    } else {
+        destinationPath = utils.getAbsolutePath(arguments[i]);
+    }
+}
+if (regex == null){
+    printErr("At least one source file or directory must be specified");
+    postRun();
+    return;
+} else if (destinationPath == null){
+    printErr("A destination file or directory must be specified");
+    postRun();
+    return;
+}
+const matches = utils.getMatches(regex);
+if (matches.length <= 0){
+    printErr("At least one source file or directory must be specified");
+    postRun();
+    return;
+}
+const dest_file = utils.get(destinationPath);
+var parentDir;
+var file_name;
+if (dest_file != null && dest_file["is_dir"]){
+    parentDir = dest_file;
+    file_name = null;
+} else if (dest_file != null){
+    if (!dest_file["write"]){
+        printErr("Cannot copy to write protected file", utils.filePath, false);
+        postRun();
+        return;
+    }
+    parentDir = utils.get(destinationPath.split("/").slice(0, -1).join("/"));
+    file_name = destinationPath.split("/").pop();
+} else {
+    parentDir = utils.get(destinationPath.split("/").slice(0, -1).join("/"));
+    if (parentDir == null){
+        printErr("Parent directory /" + destinationPath.split("/").slice(0, -1).join("/") + " does not exist");
+        postRun();
+        return;
+    }
+    file_name = destinationPath.split("/").pop();
+}
+if (file_name != null && matches.length > 1){
+    printErr("Cannot copy more than one file to " + file_name);
+    postRun();
+    return;
+}
+for (const file of matches){
+    if (file["is_dir"] && !r){
+        printErr("Cannot copy directory " + file["name"]);
+        continue;
+    }
+    var name = file_name == null? file["name"].split("/").pop(): file_name;
+    if (file_name == null){
+        var name = file["name"].split("/").pop();
+    }
+    if (Object.hasOwn(parentDir["content"], name) && !parentDir["content"][name]["write"]){
+        printErr("Cannot overwrite write protected file " + file["name"]);
+        continue;
+    }
+    parentDir["content"][name] = structuredClone(file);
+    parentDir["content"][name]["name"] = name;
+    if (v){
+        print("Copied " + file["name"]);
+    }
+}
+utils.cacheManifest();
+postRun();

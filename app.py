@@ -11,6 +11,7 @@ from email.mime.text import MIMEText
 import json
 import base64
 import filetype
+import subprocess
 
 from flask import Flask, request, redirect, url_for, render_template, send_file, jsonify
 from werkzeug.utils import send_from_directory
@@ -89,6 +90,12 @@ def getManifest(dir_path):
         content = ''
         type = filetype.guess(f"{BASE_DIR}/{dir_path}")
         if type is None:
+            file_output = subprocess.run(f"file -b {BASE_DIR}/{dir_path}", shell=True, stdout=subprocess.PIPE).stdout.decode('utf-8')
+            if "text" in file_output:
+                manifest['type'] = 'text'
+            else:
+                manifest['type'] = 'data'
+        elif type is None:
             manifest['type'] = 'text'
         else:
             manifest['type'] = type.mime.split('/')[0]
@@ -98,6 +105,21 @@ def getManifest(dir_path):
     manifest['content'] = content
     return manifest
 
+os.makedirs(f"{BASE_DIR}/static/home/bin", exist_ok=True)
+for file in os.listdir(f"{BASE_DIR}/static/bin"):
+    with open(f"{BASE_DIR}/static/bin/{file}", 'r') as f:
+        content = f.read()
+    content = list(content)
+    chars = set(content)
+    freqs = sorted([(key, content.count(key)) for key in chars], key=lambda u: u[1], reverse=True)
+    encoding = {tup[0]: i for i, tup in enumerate(freqs)}
+    with open(f"{BASE_DIR}/static/home/bin/{file}", 'wb') as f:
+        f.write(len(encoding).to_bytes(1))
+        for i in range(len(encoding)):
+            f.write(ord(freqs[i][0]).to_bytes(1))
+        for char in content:
+            f.write(encoding[char].to_bytes(1))
+    os.chmod(f"{BASE_DIR}/static/home/bin/{file}", 0o775)
 manifest = getManifest("static/home")
 manifest["version"] = VERSION
 if INCREMENT_VERSION or manifest != json.loads(open(f"{BASE_DIR}/static/manifest.json", "r").read()):
@@ -279,3 +301,8 @@ if __name__ == '__main__':
 
 # TODO
 # Fix cating things with images
+# Fix tilde with images
+# Fix uploaded file types
+# Fix upload cancelling
+# Fix reset from user made directories
+# Make website look more appealing to google indexing
