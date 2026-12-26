@@ -1,3 +1,10 @@
+const print = Module["print"];
+const printErr = Module["printErr"];
+const postRun = Module["postRun"];
+const utils = Module["utils"];
+const commands = Module["commands"];
+const arguments = Module["arguments"];
+
 const size = 30
 var player = [0, 0];
 var board = new Array(size);
@@ -11,10 +18,14 @@ for (let i = 0; i < size; i++){
 //        board[i][j] = between(i, 8, 12) && between(j, 8, 12);
     }
 }
-var element = document.getElementById("content");
+commands.terminal_form.insertAdjacentHTML("beforeend", "<div id=\"game_content_" + commands.terminalNum + "\" tabindex=\"0\" style=\"white-space: pre-wrap;color: #ffffff;line-height: 20px;outline: none;\"></div>");
+commands.terminal_form.insertAdjacentHTML("beforeend", "<div id=\"desc_" + commands.terminalNum + "\" style=\"color: #ffffff;white-space: pre-wrap;\"></div>");
+var element = document.getElementById("game_content_" + commands.terminalNum);
 var hedge_character = "@";
 var exit;
 var started = false;
+var highScores = await (await fetch("/api/high-score?game=snake")).json();
+var stop = false;
 
 function displayBoard(decrement){
     var output = "*" + "--".repeat(size + 2) + "*        <span style=\"color:#ffff00;\">HIGH SCORES</span><br>|" + ("<span style=\"color:#00aa00;\">" + hedge_character + "</span> ").repeat(size + 2) + "|";
@@ -120,9 +131,13 @@ function move(dir){
 }
 
 function gameTick(){
+    if (stop){
+        postRun();
+        return;
+    }
     if (player[0] == exit[0] && player[1] == exit[1]){
         fetch("/api/high-score?game=maze&score=" + Math.floor(score)).then(response => {
-            window.location.reload();
+            postRun();
         });
         return;
     }
@@ -149,15 +164,15 @@ element.addEventListener("keydown", function(event) {
        if (move([-1, 0])){
             displayBoard(false);
         }
+    } else if (event.ctrlKey && (event.key == 'c' || event.key == 'C')){
+        stop = true;
+        return;
     }
     if (!started){
         started = true;
         gameTick();
     }
 });
-document.getElementById("desc").textContent = "Start in the top left and try to get the exit in the bottom right before the time runs out.\n\nUse W,A,S,D to navigate.";
-document.getElementById("home").addEventListener("click", function(event){
-    window.location = "/";
-});
+document.getElementById("desc_" + commands.terminalNum).textContent = "Start in the top left and try to get the exit in the bottom right before the time runs out.\n\nUse W,A,S,D to navigate.";
 element.focus();
 displayBoard(false);

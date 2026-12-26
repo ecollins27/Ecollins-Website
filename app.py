@@ -18,7 +18,9 @@ from werkzeug.utils import send_from_directory
 
 app = Flask(__name__)
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-VERSION = json.loads(open(f"{BASE_DIR}/static/manifest.json", "r").read())["version"]
+if os.path.exists(f"{BASE_DIR}/static/manifest.json"):
+    VERSION = json.loads(open(f"{BASE_DIR}/static/manifest.json", "r").read())["version"]
+VERSION = 0
 INCREMENT_VERSION = False
 
 @dataclass
@@ -122,7 +124,7 @@ for file in os.listdir(f"{BASE_DIR}/static/bin"):
     os.chmod(f"{BASE_DIR}/static/home/bin/{file}", 0o775)
 manifest = getManifest("static/home")
 manifest["version"] = VERSION
-if INCREMENT_VERSION or manifest != json.loads(open(f"{BASE_DIR}/static/manifest.json", "r").read()):
+if INCREMENT_VERSION or (os.path.exists(f"{BASE_DIR}/static/manifest.json") and manifest != json.loads(open(f"{BASE_DIR}/static/manifest.json", "r").read())):
     VERSION += 1
     manifest["version"] = VERSION
 with open(f"{BASE_DIR}/static/manifest.json", 'w') as f:
@@ -161,27 +163,7 @@ def contact():
 def get_version():
     return jsonify(VERSION), 200
 
-@app.route("/api/download")
-def download_file():
-    if not "file_name" in request.args or not "content" in request.args or not "text" in request.args:
-        return "BAD", 400
-    file_name = request.args["file_name"]
-    if not file_name:
-        return "BAD", 400
-    content = request.args["content"]
-    text = bool(request.args["text"])
-    full_path = f"{BASE_DIR}/tmp/{file_name}"
-    if text:
-        with open(full_path, "w") as f:
-            f.write(content)
-    else:
-        with open(full_path, "wn") as f:
-            f.write(base64.b64decode(content))
-    file = send_file(full_path, as_attachment=True)
-    os.remove(full_path)
-    return file
-
-@app.route("/api/high-score", methods=['GET'])
+@app.route("/api/high-score", methods=['POST'])
 def update_high_score():
     try:
         game = request.args.get("game")
@@ -192,21 +174,30 @@ def update_high_score():
             pass
         with open(lock, 'w') as f:
             f.write("lock")
-        with open(file, 'r') as f:
-            high_scores_str = f.read().split('\n')
-        top_10 = []
-        index = 0
-        while len(top_10) < 10 and index < len(high_scores_str):
-            if high_scores_str[index]:
-                top_10.append(int(high_scores_str[index]))
-            index += 1
-        top_10.append(score)
-        top_10.sort()
-        top_10.reverse()
+        if not os.path.exists(file):
+            top_10 = []
+        else:
+            with open(file, 'r') as f:
+                top_10 = sorted([int(line) for line in f.read().split('\n') if line], reverse=True)[:10]
+        top_10 = sorted(top_10 + [score], reverse=True)[:10]
         with open(file, 'w') as f:
-            f.write('\n'.join([ str(s) for s in top_10[:10]]))
+            f.write('\n'.join([ str(s) for s in top_10]))
         os.remove(lock)
         return "success", 200
+    except Exception as e:
+        return f"error: {e}", 404
+
+@app.route("/api/high-score", methods=['GET'])
+def get_high_score():
+    try:
+        game = request.args.get("game")
+        file = f"{BASE_DIR}/high_scores/{game}.txt"
+        if not os.path.exists(file):
+            top_10 = []
+        else:
+            with open(file, 'r') as f:
+                top_10 = sorted([int(line) for line in f.read().split('\n') if line], reverse=True)[:10]
+        return jsonify(top_10), 200
     except Exception as e:
         return f"error: {e}", 404
 
@@ -296,6 +287,10 @@ if __name__ == '__main__':
         os.remove('visits.lock')
     except Exception as e:
         pass
+    os.makedirs(f"{BASE_DIR}/high_scores", exist_ok=True)
+    if not os.path.exists("visits.txt"):
+        with open(f"{BASE_DIR}/visits.txt", "w") as f:
+            f.write("0")
     print(f"Current version: {VERSION}")
     app.run(host='0.0.0.0', port=5000,debug=False)
 
@@ -303,6 +298,6 @@ if __name__ == '__main__':
 # Fix cating things with images
 # Fix tilde with images
 # Fix uploaded file types
-# Fix upload cancelling
+# Fix upload cancelling uploads
 # Fix reset from user made directories
 # Make website look more appealing to google indexing

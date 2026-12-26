@@ -33,6 +33,7 @@ async function executeJavascript(file, path, commandSplit, stdin){
     });
     var module = {
         utils: utils,
+        commands: commands,
         arguments: commandSplit.slice(1),
         stdin: () => {
             if (stdinIndex >= stdin.length){

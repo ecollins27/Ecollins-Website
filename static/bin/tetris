@@ -1,5 +1,14 @@
+const print = Module["print"];
+const printErr = Module["printErr"];
+const postRun = Module["postRun"];
+const utils = Module["utils"];
+const commands = Module["commands"];
+const arguments = Module["arguments"];
+
 var board = new Array(24)
-var element = document.getElementById("content");
+commands.terminal_form.insertAdjacentHTML("beforeend", "<div id=\"game_content_" + commands.terminalNum + "\" tabindex=\"0\" style=\"white-space: pre-wrap;color: #ffffff;line-height: 20px;outline: none;\"></div>");
+commands.terminal_form.insertAdjacentHTML("beforeend", "<div id=\"desc_" + commands.terminalNum + "\" style=\"color: #ffffff;white-space: pre-wrap;\"></div>");
+var element = document.getElementById("game_content_" + commands.terminalNum);
 for (let i = 0; i < 24; i++){
     board[i] = new Array(10);
     for (let j = 0; j < 10; j++){
@@ -9,6 +18,8 @@ for (let i = 0; i < 24; i++){
 var next = 0;
 var score = 0;
 var level = 0;
+var stop = false;
+const highScores = await (await fetch("/api/high-score?game=tetris")).json();
 // O, I, S, Z, L, J, T
 const block_symbols = ["#", "@", "%", "X", "O", "D", "&"];
 const block_colors = ["#ff0000", "#00ff00", "#0000ff", "#ffff00", "#00ffff", "#ff00ff", "#ffffff"];
@@ -165,9 +176,8 @@ function finalize(){
         for (let j = 0; j < 10; j++){
             if (board[i][j] < 0){
                 if (i < 4){
-                    fetch("/api/high-score?game=tetris&score=" + score).then(response => {
-                        window.location.reload();
-                    });
+                    fetch("/api/high-score?game=tetris&score=" + score, {method: "POST"});
+                    stop = true;
                     return;
                 }
                 board[i][j] *= -1;
@@ -213,6 +223,10 @@ function finalize(){
 }
 
 function gameTick(delay){
+    if (stop){
+        postRun();
+        return;
+    }
     if (!move([1, 0])){
         finalize();
     }
@@ -243,12 +257,12 @@ element.addEventListener("keydown", function(event) {
     } else if (event.key == 'e' || event.key == 'E'){
         rotate(-1);
         displayBoard();
+    } else if (event.ctrlKey && (event.key == 'c' || event.key == 'C')){
+        stop = true;
+        return;
     }
 });
-document.getElementById("desc").textContent = "It's tetris\n\nA and D for left and right\n\nW for hard drop and S for soft drop\n\nQ and E for left and right rotations.";
-document.getElementById("home").addEventListener("click", function(event){
-    window.location = "/";
-});
+document.getElementById("desc_" + commands.terminalNum).textContent = "It's tetris\n\nA and D for left and right\n\nW for hard drop and S for soft drop\n\nQ and E for left and right rotations.";
 element.focus();
 next = Math.floor(7 * Math.random()) + 1
 addBlock(Math.floor(7 * Math.random()) + 1);

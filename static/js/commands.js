@@ -49,7 +49,7 @@ terminal_input.addEventListener("keydown", function(event) {
         }
 });
 export const terminal_form = document.getElementById("terminal_form");
-var terminalNum = 0;
+export var terminalNum = 0;
 var defaultFileDisplay = "";
 var text_extensions = [".txt", ".css", ".html", ".js", ".raw", ".py", ".wsgi", ".sh"];
 
